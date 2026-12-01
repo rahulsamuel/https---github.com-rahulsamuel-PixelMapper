@@ -135,12 +135,14 @@ function drawFittedPortLabel(
   pdf.text(label, x, y, { align });
 }
 
-const DATA_BADGE_HEIGHT = 8;
+const DATA_BADGE_HEIGHT = 11;
+const DATA_BADGE_FONT_SIZE = 7.5;
+const DATA_BADGE_TEXT_COLOR: [number, number, number] = [0, 0, 0];
 
 function getDataLabelBadgeWidth(pdf: JsPDFType, label: string): number {
   pdf.setFont("helvetica", "bold");
-  pdf.setFontSize(5.5);
-  return label.length <= 3 ? DATA_BADGE_HEIGHT : Math.max(DATA_BADGE_HEIGHT, pdf.getTextWidth(label) + 5);
+  pdf.setFontSize(DATA_BADGE_FONT_SIZE);
+  return label.length <= 3 ? DATA_BADGE_HEIGHT : Math.max(DATA_BADGE_HEIGHT, pdf.getTextWidth(label) + 6);
 }
 
 function drawDataLabelBadge(
@@ -159,9 +161,9 @@ function drawDataLabelBadge(
     pdf.roundedRect(x - width / 2, top, width, DATA_BADGE_HEIGHT, DATA_BADGE_HEIGHT / 2, DATA_BADGE_HEIGHT / 2, "F");
   }
   pdf.setFont("helvetica", "bold");
-  pdf.setFontSize(5.5);
-  pdf.setTextColor(...WHITE);
-  pdf.text(label, x, centerY + 1.8, { align: "center" });
+  pdf.setFontSize(DATA_BADGE_FONT_SIZE);
+  pdf.setTextColor(...DATA_BADGE_TEXT_COLOR);
+  pdf.text(label, x, centerY + 2.6, { align: "center" });
 }
 
 function drawDeviceCards(

@@ -42,8 +42,8 @@ function getPortLabelStyle(label: string): { fontSize: string } | undefined {
 
 function getDataLabelStyle(label: string): { fontSize: string } | undefined {
   if (!label) return undefined;
-  const size = Math.min(0.48, 3.84 / Math.max(4, label.length));
-  return { fontSize: `clamp(4px, ${size}vw, 6px)` };
+  const size = Math.min(0.68, 5.44 / Math.max(4, label.length));
+  return { fontSize: `clamp(5px, ${size}vw, 9px)` };
 }
 
 function DeviceNode({ device, deviceIndex, deviceCount }: { device: TechDocDevice; deviceIndex: number; deviceCount: number }) {
@@ -133,8 +133,8 @@ function DeviceNode({ device, deviceIndex, deviceCount }: { device: TechDocDevic
                         <span className="shrink-0 font-bold" style={{ color: isBackup ? "#ef4444" : "#22c55e" }}>→</span>
                         <span
                           className={isShortDataPortLabel
-                            ? "inline-flex h-[clamp(10px,1vw,14px)] w-[clamp(10px,1vw,14px)] shrink-0 items-center justify-center rounded-full p-0 font-bold leading-none text-white"
-                            : "inline-flex h-[clamp(10px,1vw,14px)] min-w-[clamp(16px,1.6vw,24px)] shrink-0 items-center justify-center rounded-full px-1 font-bold leading-none text-white"}
+                            ? "inline-flex h-[clamp(12px,1.25vw,18px)] w-[clamp(12px,1.25vw,18px)] shrink-0 items-center justify-center rounded-full p-0 font-bold leading-none text-black"
+                            : "inline-flex h-[clamp(12px,1.25vw,18px)] min-w-[clamp(18px,1.9vw,28px)] shrink-0 items-center justify-center rounded-full px-1 font-bold leading-none text-black"}
                           style={{
                             ...getDataLabelStyle(dataPortLabel),
                             backgroundColor: isBackup ? "#ef4444" : "#22c55e",
