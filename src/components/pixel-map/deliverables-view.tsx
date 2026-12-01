@@ -256,6 +256,7 @@ export function DeliverablesView() {
       const dataUrl = await toPng(contentRef.current, {
         backgroundColor: '#0F172A',
         pixelRatio: 2,
+        filter: (node) => !node.classList.contains('no-print'),
       });
       const pdf = new jsPDF('p', 'mm', 'a4');
       const imgProps = pdf.getImageProperties(dataUrl);
@@ -318,70 +319,6 @@ export function DeliverablesView() {
 
   return (
     <div className="w-[1000px] space-y-6 pb-20" style={{ background: '#E2E8F0' }}>
-      <div className="flex justify-end gap-3 mb-2 no-print">
-        <Button variant="outline" size="sm" onClick={() => setShowScreenSelector(v => !v)}>
-          <Monitor className="size-4 mr-2" /> Screens ({selectedScreens.length}/{screens.length})
-        </Button>
-        <div className="flex items-center rounded-md border border-slate-300 bg-white p-0.5" role="group" aria-label="Screen preview layout">
-          <button
-            type="button"
-            aria-pressed={screenPreviewMode === 'list'}
-            onClick={() => setScreenPreviewMode('list')}
-            className={`inline-flex items-center gap-1.5 rounded px-2.5 py-1.5 text-xs font-medium transition-colors ${screenPreviewMode === 'list' ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'}`}
-          >
-            <List className="size-3.5" /> List
-          </button>
-          <button
-            type="button"
-            aria-pressed={screenPreviewMode === 'cards'}
-            onClick={() => setScreenPreviewMode('cards')}
-            className={`inline-flex items-center gap-1.5 rounded px-2.5 py-1.5 text-xs font-medium transition-colors ${screenPreviewMode === 'cards' ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'}`}
-          >
-            <LayoutGrid className="size-3.5" /> Cards
-          </button>
-        </div>
-        <Button variant="outline" size="sm" onClick={handleDownloadHtml}>
-          <FileCode className="size-4 mr-2" /> Export HTML
-        </Button>
-        <Button variant="outline" size="sm" onClick={handleDownloadPdf} disabled={isExporting}>
-          <FileDown className="size-4 mr-2" /> {isExporting ? 'Generating...' : 'Download PDF'}
-        </Button>
-        <Button variant="default" size="sm" onClick={() => window.print()}>
-          <Printer className="size-4 mr-2" /> Print
-        </Button>
-      </div>
-
-      {showScreenSelector && (
-        <div className="no-print rounded-xl border bg-white p-6 mb-4 shadow-sm" style={{ background: '#FFFFFF' }}>
-          <div className="flex items-center justify-between mb-4">
-            <div>
-              <h3 className="font-headline text-sm font-bold text-slate-800">Screens in Content Deliverables</h3>
-              <p className="text-xs text-slate-500 mt-1">Select which screens to include in the deliverables report. Unchecked screens are hidden from all sections.</p>
-            </div>
-            <div className="flex gap-2">
-              <Button variant="ghost" size="sm" onClick={selectAllScreens} className="text-xs">Select All</Button>
-              <Button variant="ghost" size="sm" onClick={deselectAllScreens} className="text-xs">Deselect All</Button>
-            </div>
-          </div>
-          <div className="grid grid-cols-2 gap-2">
-            {screens.map(screen => {
-              const included = deliverablesScreenIds.length === 0 || deliverablesScreenIds.includes(screen.id);
-              return (
-                <label key={screen.id} className="flex items-center gap-3 rounded-lg border border-slate-200 px-4 py-3 cursor-pointer hover:bg-slate-50 transition-colors">
-                  <input
-                    type="checkbox"
-                    checked={included}
-                    onChange={() => toggleScreenInclusion(screen.id)}
-                    className="size-4 rounded border-slate-300"
-                  />
-                  <span className="text-sm font-medium text-slate-700">{screen.name}</span>
-                </label>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
       <div ref={contentRef} className="rounded-2xl overflow-hidden" style={{ background: '#CBD5E1' }}>
         <div className="max-w-[900px] mx-auto bg-white rounded-2xl overflow-hidden">
           {/* ─── Header with embedded project info ─── */}
@@ -402,6 +339,68 @@ export function DeliverablesView() {
               <HeaderField label="Revision" value={`v${versionNumber || '1.0'}`} />
               <HeaderField label="Total Screens" value={String(selectedScreens.length)} />
             </div>
+            <div className="no-print mt-8 flex flex-wrap items-center justify-end gap-3 border-t border-slate-700 pt-6">
+              <Button variant="outline" size="sm" onClick={() => setShowScreenSelector(v => !v)} className="border-slate-500 bg-transparent text-white hover:bg-slate-800 hover:text-white">
+                <Monitor className="mr-2 size-4" /> Screens ({selectedScreens.length}/{screens.length})
+              </Button>
+              <div className="flex items-center rounded-md border border-slate-500 bg-slate-800 p-0.5" role="group" aria-label="Screen preview layout">
+                <button
+                  type="button"
+                  aria-pressed={screenPreviewMode === 'list'}
+                  onClick={() => setScreenPreviewMode('list')}
+                  className={`inline-flex items-center gap-1.5 rounded px-2.5 py-1.5 text-xs font-medium transition-colors ${screenPreviewMode === 'list' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-300 hover:bg-slate-700 hover:text-white'}`}
+                >
+                  <List className="size-3.5" /> List
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={screenPreviewMode === 'cards'}
+                  onClick={() => setScreenPreviewMode('cards')}
+                  className={`inline-flex items-center gap-1.5 rounded px-2.5 py-1.5 text-xs font-medium transition-colors ${screenPreviewMode === 'cards' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-300 hover:bg-slate-700 hover:text-white'}`}
+                >
+                  <LayoutGrid className="size-3.5" /> Cards
+                </button>
+              </div>
+              <Button variant="outline" size="sm" onClick={handleDownloadHtml} className="border-slate-500 bg-transparent text-white hover:bg-slate-800 hover:text-white">
+                <FileCode className="mr-2 size-4" /> Export HTML
+              </Button>
+              <Button variant="outline" size="sm" onClick={handleDownloadPdf} disabled={isExporting} className="border-slate-500 bg-transparent text-white hover:bg-slate-800 hover:text-white">
+                <FileDown className="mr-2 size-4" /> {isExporting ? 'Generating...' : 'Download PDF'}
+              </Button>
+              <Button variant="default" size="sm" onClick={() => window.print()}>
+                <Printer className="mr-2 size-4" /> Print
+              </Button>
+            </div>
+            {showScreenSelector && (
+              <div className="no-print mt-4 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+                <div className="mb-4 flex items-center justify-between">
+                  <div>
+                    <h3 className="font-headline text-sm font-bold text-slate-800">Screens in Content Deliverables</h3>
+                    <p className="mt-1 text-xs text-slate-500">Select which screens to include in the deliverables report. Unchecked screens are hidden from all sections.</p>
+                  </div>
+                  <div className="flex gap-2">
+                    <Button variant="ghost" size="sm" onClick={selectAllScreens} className="text-xs">Select All</Button>
+                    <Button variant="ghost" size="sm" onClick={deselectAllScreens} className="text-xs">Deselect All</Button>
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  {screens.map(screen => {
+                    const included = deliverablesScreenIds.length === 0 || deliverablesScreenIds.includes(screen.id);
+                    return (
+                      <label key={screen.id} className="flex cursor-pointer items-center gap-3 rounded-lg border border-slate-200 px-4 py-3 transition-colors hover:bg-slate-50">
+                        <input
+                          type="checkbox"
+                          checked={included}
+                          onChange={() => toggleScreenInclusion(screen.id)}
+                          className="size-4 rounded border-slate-300"
+                        />
+                        <span className="text-sm font-medium text-slate-700">{screen.name}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </div>
 
           {/* ─── Body ─── */}
