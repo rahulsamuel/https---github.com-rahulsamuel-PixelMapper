@@ -98,10 +98,17 @@ export function CollaborationWrapper() {
   const switchToProject = useCallback(async (projectId: string) => {
     setProjectLoading(true);
     setProjectLoadError(null);
-    const { data, error } = await getCloudProject(projectId);
+    let result: Awaited<ReturnType<typeof getCloudProject>>;
+    try {
+      result = await getCloudProject(projectId);
+    } catch (cause) {
+      console.error("src/components/pixel-map/collaboration-wrapper.tsx:", cause);
+      result = { data: null, error: "Could not load this project. Please check your connection and try again." };
+    }
+    const { data, error } = result;
     if (error || !data) {
       setProjectLoading(false);
-      setProjectLoadError("Could not load this project. Please try again.");
+      setProjectLoadError(error ?? "Could not load this project. Please try again.");
       toast({ title: "Error", description: "Could not load project.", variant: "destructive" });
       return;
     }
@@ -190,6 +197,13 @@ export function CollaborationWrapper() {
         setProjectLoadError("This project could not be opened. Please try again.");
       } finally {
         setProjectLoading(false);
+      }
+    }).catch((cause) => {
+      if (stale) return;
+      console.error("src/components/pixel-map/collaboration-wrapper.tsx:", cause);
+      if (!cached) {
+        setProjectLoading(false);
+        setProjectLoadError("Could not load this project. Please check your connection and try again.");
       }
     });
     return () => {

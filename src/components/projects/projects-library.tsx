@@ -65,7 +65,14 @@ export function ProjectsLibrary() {
   }, [page, totalPages]);
 
   const handleLoad = async (project: CloudProjectSummary): Promise<boolean> => {
-    const { data, error } = await getCloudProject(project.id);
+    let result: Awaited<ReturnType<typeof getCloudProject>>;
+    try {
+      result = await getCloudProject(project.id);
+    } catch (cause) {
+      console.error("src/components/projects/projects-library.tsx:", cause);
+      result = { data: null, error: "Could not load this project. Please check your connection and try again." };
+    }
+    const { data, error } = result;
     if (error || !data) {
       toast({
         title: "Load Failed",
