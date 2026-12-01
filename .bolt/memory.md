@@ -6,6 +6,8 @@
 - Product involves managing devices organized into categories, with a "Signal Flow" feature for adding/configuring signals.
 - Admin role exists with ability to add and manage categories.
 - Includes a **Technical Document** tab with on-screen preview and downloadable PDF rendering of device layouts and data wiring connections.
+- **Pixel Map workspace** has multiple tabs: LED Grid, Wiring Diagram, Raster Map, Deliverables, Equipment, Test Video, Technical Document.
+- Admin dashboard has a **Users** tab with user list and per-user activity visibility.
 - Full audience and product scope still partially undefined.
 
 ## Brand personality & voice
@@ -22,6 +24,7 @@
 - Device form distinguishes **Device Type** (technical kind) from **Display Category** (Signal Flow group) via purpose-labeled fields with descriptive helper text; device type names render in human-readable format.
 - Technical Document device cards display port labels; labels should be width-aware — long labels scale down to fit, short labels remain larger for readability. Connection badges are visually separated from port names. Applies to both on-screen preview and PDF download.
 - Connection badges (e.g., green markers beside devices) must be clearly visible: larger size, bold black text on colored badge for strong contrast. Short labels render as circles; longer labels render as rounded pills. Applies to both on-screen preview and PDF.
+- Admin Users tab shows columns for total activity events and last-active timestamp per user; a "View activity" button opens a per-user timeline dialog merging visits, tool usage, project actions, and downloads in chronological order with summary counts up top.
 
 ## Decisions, constraints & rationale
 
@@ -35,6 +38,7 @@
 - Technical Document has separate rendering logic for on-screen preview vs PDF; both were updated to share the same port-label readability and connection-badge visibility behavior.
 - Port labels use flexible/width-aware sizing rather than fixed character limits; PDF labels scale font size down only when exceeding card width.
 - Connection badges were previously using small white text on small colored circles, causing poor visibility. Fixed: enlarged badges, bold black text for contrast, circle for short labels / rounded pill for long labels.
+- **Activity tracking**: a dedicated activity log table stores signed-in-user events with RLS (users write only own events; admins read all). Events recorded: page visits, Pixel Map workspace tab opens, project actions (open/new/save), downloads. Event payloads are size-limited. Previously only download snapshots were saved, causing user activity counts to show zero.
 - Typecheck, production build, and diagnostics all pass.
 
 ## Open questions & assumptions
@@ -44,4 +48,5 @@
 - Whether a database-level constraint for unique category colors is needed (currently enforced in UI only).
 - Whether existing device records with independently-stored colors need migration to match their category color.
 - Whether Technical Document preview and PDF rendering should be further unified into a single shared layout component to avoid divergence.
+- Whether activity tracking should capture finer-grained events (e.g., device/signal edits) beyond page visits and tool tabs.
 - Audience, branding, and broader visual direction still undefined.
