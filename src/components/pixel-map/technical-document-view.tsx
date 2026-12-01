@@ -34,6 +34,18 @@ const PORT_COLORS: Record<string, string> = {
   custom: "#94a3b8",
 };
 
+function getPortLabelStyle(label: string): { fontSize: string } | undefined {
+  if (!label) return undefined;
+  const size = Math.min(0.62, 4.96 / Math.max(8, label.length));
+  return { fontSize: `clamp(4px, ${size}vw, 9px)` };
+}
+
+function getDataLabelStyle(label: string): { fontSize: string } | undefined {
+  if (!label) return undefined;
+  const size = Math.min(0.48, 3.84 / Math.max(4, label.length));
+  return { fontSize: `clamp(4px, ${size}vw, 6px)` };
+}
+
 function DeviceNode({ device, deviceIndex, deviceCount }: { device: TechDocDevice; deviceIndex: number; deviceCount: number }) {
   const { updateDoc } = useTechnicalDocument();
   const inputs = device.ports.filter((port) => port.direction === "input");
@@ -89,7 +101,8 @@ function DeviceNode({ device, deviceIndex, deviceCount }: { device: TechDocDevic
               <div key={port?.id ?? `input-${index}`} className="flex min-w-0 items-center gap-1 text-[clamp(5px,0.62vw,9px)] leading-tight">
                 <span className="h-[clamp(5px,0.65vw,9px)] w-[clamp(5px,0.65vw,9px)] shrink-0 rounded-full border-2 border-slate-950" style={{ backgroundColor: port ? PORT_COLORS[port.portType] ?? PORT_COLORS.custom : "transparent" }} />
                 <span
-                  className={`min-w-0 flex-1 whitespace-nowrap text-left ${port && port.label.length > 8 ? "text-[clamp(4px,0.48vw,7px)]" : ""}`}
+                  className="min-w-0 flex-1 whitespace-nowrap text-left"
+                  style={getPortLabelStyle(port?.label ?? "")}
                   title={port?.label}
                 >
                   {port?.label ?? ""}
@@ -104,7 +117,8 @@ function DeviceNode({ device, deviceIndex, deviceCount }: { device: TechDocDevic
             return (
               <div key={port?.id ?? `output-${index}`} className="flex min-w-0 items-center justify-end gap-2 text-[clamp(5px,0.62vw,9px)] leading-tight">
                 <span
-                  className={`min-w-0 flex-1 whitespace-nowrap text-right ${port && port.label.length > 8 ? "text-[clamp(4px,0.48vw,7px)]" : ""}`}
+                  className="min-w-0 flex-1 whitespace-nowrap text-right"
+                  style={getPortLabelStyle(port?.label ?? "")}
                   title={port?.label}
                 >
                   {port?.label ?? ""}
@@ -115,7 +129,13 @@ function DeviceNode({ device, deviceIndex, deviceCount }: { device: TechDocDevic
                     {getTechDocDataPortLabel(device, port.id) && (
                       <>
                         <span className="shrink-0 font-bold" style={{ color: isBackup ? "#ef4444" : "#22c55e" }}>→</span>
-                        <span className="inline-flex h-[clamp(8px,0.9vw,13px)] min-w-[clamp(12px,1.25vw,17px)] shrink-0 items-center justify-center rounded px-1 text-[clamp(4px,0.48vw,6px)] font-bold leading-none text-white" style={{ backgroundColor: isBackup ? "#ef4444" : "#22c55e" }}>
+                        <span
+                          className="inline-flex h-[clamp(8px,0.9vw,13px)] min-w-[clamp(12px,1.25vw,17px)] shrink-0 items-center justify-center rounded-full px-1 font-bold leading-none text-white"
+                          style={{
+                            ...getDataLabelStyle(getTechDocDataPortLabel(device, port.id)),
+                            backgroundColor: isBackup ? "#ef4444" : "#22c55e",
+                          }}
+                        >
                           {getTechDocDataPortLabel(device, port.id)}
                         </span>
                       </>

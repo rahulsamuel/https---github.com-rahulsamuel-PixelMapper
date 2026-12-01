@@ -135,6 +135,12 @@ function drawFittedPortLabel(
   pdf.text(label, x, y, { align });
 }
 
+function getDataLabelBadgeWidth(pdf: JsPDFType, label: string): number {
+  pdf.setFont("helvetica", "bold");
+  pdf.setFontSize(5.5);
+  return Math.max(8, pdf.getTextWidth(label) + 4);
+}
+
 function drawDeviceCards(
   pdf: JsPDFType,
   devices: TechDocDevice[],
@@ -146,7 +152,14 @@ function drawDeviceCards(
 ): void {
   if (devices.length === 0) return;
   const gap = 4;
-  const connectionWidth = dataWiring ? 24 : 0;
+  const connectionWidth = dataWiring
+    ? Math.max(
+        24,
+        ...devices.flatMap((device) => device.ports
+          .filter((port) => port.direction === "output")
+          .map((port) => getDataLabelBadgeWidth(pdf, getTechDocDataPortLabel(device, port.id)) + 12))
+      )
+    : 0;
   const maxCardWidth = (width - gap * (devices.length - 1) - connectionWidth * devices.length) / devices.length;
   const cardMetrics = devices.map((device) => {
     const inputs = device.ports.filter((port) => port.direction === "input");
@@ -203,15 +216,16 @@ function drawDeviceCards(
         drawFittedPortLabel(pdf, output.label, x + nodeWidth - 9, portY, Math.max(8, nodeWidth - 14), "right");
         if (dataWiring) {
           const connectionColor: [number, number, number] = isBackup ? [239, 68, 68] : [34, 197, 94];
-          const destinationX = x + nodeWidth + 15;
           const destinationLabel = getTechDocDataPortLabel(device, output.id);
           if (!destinationLabel) continue;
+          const badgeWidth = getDataLabelBadgeWidth(pdf, destinationLabel);
+          const destinationX = x + nodeWidth + connectionWidth / 2;
           pdf.setDrawColor(...connectionColor);
           pdf.setFillColor(...connectionColor);
           pdf.setLineWidth(0.7);
-          pdf.line(x + nodeWidth - 2, portY - 1.3, destinationX - 4, portY - 1.3);
-          pdf.triangle(destinationX - 5, portY - 2.7, destinationX - 5, portY + 0.1, destinationX - 2, portY - 1.3, "F");
-          pdf.roundedRect(destinationX - 4, portY - 3.8, 8, 5, 1, 1, "F");
+          pdf.line(x + nodeWidth - 2, portY - 1.3, destinationX - badgeWidth / 2 - 3, portY - 1.3);
+          pdf.triangle(destinationX - badgeWidth / 2 - 4, portY - 2.7, destinationX - badgeWidth / 2 - 4, portY + 0.1, destinationX - badgeWidth / 2 - 1, portY - 1.3, "F");
+          pdf.roundedRect(destinationX - badgeWidth / 2, portY - 3.8, badgeWidth, 5, 2.5, 2.5, "F");
           pdf.setFont("helvetica", "bold");
           pdf.setFontSize(5.5);
           pdf.setTextColor(...WHITE);
