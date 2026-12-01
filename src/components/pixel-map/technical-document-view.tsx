@@ -88,7 +88,12 @@ function DeviceNode({ device, deviceIndex, deviceCount }: { device: TechDocDevic
             return (
               <div key={port?.id ?? `input-${index}`} className="flex min-w-0 items-center gap-1 text-[clamp(5px,0.62vw,9px)] leading-tight">
                 <span className="h-[clamp(5px,0.65vw,9px)] w-[clamp(5px,0.65vw,9px)] shrink-0 rounded-full border-2 border-slate-950" style={{ backgroundColor: port ? PORT_COLORS[port.portType] ?? PORT_COLORS.custom : "transparent" }} />
-                <span className="min-w-0 truncate">{port?.label ?? ""}</span>
+                <span
+                  className={`min-w-0 flex-1 whitespace-nowrap text-left ${port && port.label.length > 8 ? "text-[clamp(4px,0.48vw,7px)]" : ""}`}
+                  title={port?.label}
+                >
+                  {port?.label ?? ""}
+                </span>
               </div>
             );
           })}
@@ -98,7 +103,12 @@ function DeviceNode({ device, deviceIndex, deviceCount }: { device: TechDocDevic
             const port = outputs[index];
             return (
               <div key={port?.id ?? `output-${index}`} className="flex min-w-0 items-center justify-end gap-2 text-[clamp(5px,0.62vw,9px)] leading-tight">
-                <span className="min-w-0 truncate text-right">{port?.label ?? ""}</span>
+                <span
+                  className={`min-w-0 flex-1 whitespace-nowrap text-right ${port && port.label.length > 8 ? "text-[clamp(4px,0.48vw,7px)]" : ""}`}
+                  title={port?.label}
+                >
+                  {port?.label ?? ""}
+                </span>
                 <span className="h-[clamp(5px,0.65vw,9px)] w-[clamp(5px,0.65vw,9px)] shrink-0 rounded-full border-2 border-slate-950" style={{ backgroundColor: port ? PORT_COLORS[port.portType] ?? PORT_COLORS.custom : "transparent" }} />
                 {port && (
                   <>

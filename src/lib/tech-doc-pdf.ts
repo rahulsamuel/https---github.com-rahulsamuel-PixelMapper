@@ -115,6 +115,26 @@ function truncateText(value: string, maxLength: number): string {
   return value.length <= maxLength ? value : `${value.slice(0, Math.max(1, maxLength - 1))}…`;
 }
 
+function drawFittedPortLabel(
+  pdf: JsPDFType,
+  label: string,
+  x: number,
+  y: number,
+  maxWidth: number,
+  align: "left" | "right",
+): void {
+  const baseSize = 6.5;
+  const minimumSize = 4.2;
+  pdf.setFont("helvetica", "normal");
+  pdf.setFontSize(baseSize);
+  const measuredWidth = pdf.getTextWidth(label);
+  const fontSize = measuredWidth > maxWidth
+    ? Math.max(minimumSize, baseSize * maxWidth / measuredWidth)
+    : baseSize;
+  pdf.setFontSize(fontSize);
+  pdf.text(label, x, y, { align });
+}
+
 function drawDeviceCards(
   pdf: JsPDFType,
   devices: TechDocDevice[],
@@ -171,20 +191,16 @@ function drawDeviceCards(
         pdf.setFillColor(...color);
         pdf.setDrawColor(7, 15, 28);
         pdf.circle(x + 5, portY - 1.3, 1.8, "FD");
-        pdf.setFont("helvetica", "normal");
-        pdf.setFontSize(6.5);
         pdf.setTextColor(...WHITE);
-        pdf.text(truncateText(input.label, 20), x + 9, portY);
+        drawFittedPortLabel(pdf, input.label, x + 9, portY, Math.max(8, nodeWidth - 14), "left");
       }
       if (output) {
         const color = PORT_COLORS[output.portType] ?? PORT_COLORS.custom;
         pdf.setFillColor(...color);
         pdf.setDrawColor(7, 15, 28);
         pdf.circle(x + nodeWidth - 5, portY - 1.3, 1.8, "FD");
-        pdf.setFont("helvetica", "normal");
-        pdf.setFontSize(6.5);
         pdf.setTextColor(...WHITE);
-        pdf.text(truncateText(output.label, 20), x + nodeWidth - 9, portY, { align: "right" });
+        drawFittedPortLabel(pdf, output.label, x + nodeWidth - 9, portY, Math.max(8, nodeWidth - 14), "right");
         if (dataWiring) {
           const connectionColor: [number, number, number] = isBackup ? [239, 68, 68] : [34, 197, 94];
           const destinationX = x + nodeWidth + 15;
