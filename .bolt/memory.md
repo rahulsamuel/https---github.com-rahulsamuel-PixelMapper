@@ -5,6 +5,7 @@
 - Next.js app with Supabase auth; includes a signup flow with email verification.
 - Product involves managing devices organized into categories, with a "Signal Flow" feature for adding/configuring signals.
 - Admin role exists with ability to add and manage categories.
+- Includes a **Technical Document** tab with on-screen preview and downloadable PDF rendering of device layouts and data wiring connections.
 - Full audience and product scope still partially undefined.
 
 ## Brand personality & voice
@@ -19,6 +20,7 @@
 - Add Category dialog shows feedback when a selected color is already in use.
 - Similar form patterns exist in both category dialog and cable dialog.
 - Device form distinguishes **Device Type** (technical kind) from **Display Category** (Signal Flow group) via purpose-labeled fields with descriptive helper text; device type names render in human-readable format.
+- Technical Document device cards display port labels; labels should be width-aware — long labels scale down to fit, short labels remain larger for readability. Connection badges are visually separated from port names. Applies to both on-screen preview and PDF download.
 
 ## Decisions, constraints & rationale
 
@@ -29,6 +31,8 @@
 - Device color is derived from its category color, not stored independently; category selection in any flow (including Add Signal Flow) propagates the category color to the device.
 - Existing active categories had no duplicate colors at time of implementation.
 - **Device Type** and **Category** are intentionally separate concepts, not redundant: Device Type = technical device kind (e.g., Matrix Router, LED Processor, Media Server); Category = Signal Flow display group (e.g., Video Routing, LED Processors, custom). A device type can belong to any category. Decision: keep both fields, clarify distinction via labels/descriptions rather than merge.
+- Technical Document has separate rendering logic for on-screen preview vs PDF; both were updated to share the same port-label readability behavior.
+- Port labels use flexible/width-aware sizing rather than fixed character limits; PDF labels scale font size down only when exceeding card width.
 - Typecheck, production build, and diagnostics all pass.
 
 ## Open questions & assumptions
@@ -37,4 +41,5 @@
 - Exact env var names and client setup details not yet captured.
 - Whether a database-level constraint for unique category colors is needed (currently enforced in UI only).
 - Whether existing device records with independently-stored colors need migration to match their category color.
+- Whether Technical Document preview and PDF rendering should be further unified into a single shared layout component to avoid divergence.
 - Audience, branding, and broader visual direction still undefined.
