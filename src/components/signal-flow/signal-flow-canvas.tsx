@@ -30,6 +30,7 @@ import {
   routeCables,
   type CableRouteInput,
   type RouteEndpoint,
+  type RoutePoint,
 } from "@/lib/signal-flow-routing";
 import { useAuth } from "@/contexts/auth-context";
 import {
@@ -163,6 +164,27 @@ function nearestSegmentIndex(anchors: { x: number; y: number }[], p: { x: number
     }
   }
   return best;
+}
+
+function offsetPoint(p: RoutePoint, towards: RoutePoint, offset: number): RoutePoint {
+  const dx = towards.x - p.x;
+  const dy = towards.y - p.y;
+  const length = Math.hypot(dx, dy) || 1;
+  return { x: p.x + (dx / length) * offset, y: p.y + (dy / length) * offset };
+}
+
+const CABLE_LABEL_OFFSET = 30;
+
+function cableLabelPositions(
+  endpoints: { from: RouteEndpoint; to: RouteEndpoint },
+  bends: RoutePoint[] | undefined
+): { start: RoutePoint; end: RoutePoint } {
+  const after = bends && bends.length > 0 ? bends[0] : endpoints.to.point;
+  const before = bends && bends.length > 0 ? bends[bends.length - 1] : endpoints.from.point;
+  return {
+    start: offsetPoint(endpoints.from.point, after, CABLE_LABEL_OFFSET),
+    end: offsetPoint(endpoints.to.point, before, CABLE_LABEL_OFFSET),
+  };
 }
 
 function resolveConnectionEndpoints(conn: SignalFlowConnection, devices: SignalFlowDevice[]) {
@@ -492,6 +514,13 @@ export function SignalFlowCanvas({ data, onChange, exportRef, projectPicker, loa
     setSelectedConnectionId(conn.id);
     setSelectedDeviceId(null);
     setPanelClosed(false);
+  };
+
+  const handleConnectionDoubleClick = (e: MouseEvent, conn: SignalFlowConnection) => {
+    e.stopPropagation();
+    setSelectedConnectionId(conn.id);
+    setSelectedDeviceId(null);
+    setPanelClosed(false);
     const endpoints = resolveConnectionEndpoints(conn, data.devices);
     if (!endpoints || !canvasRef.current) return;
     const rect = canvasRef.current.getBoundingClientRect();
@@ -720,8 +749,26 @@ export function SignalFlowCanvas({ data, onChange, exportRef, projectPicker, loa
               if (!path) return null;
               const color = getCableColor(conn.cableType);
               const isSelected = conn.id === selectedConnectionId;
+              const endpoints = resolveConnectionEndpoints(conn, data.devices);
+              const labelPositions = conn.label && endpoints ? cableLabelPositions(endpoints, conn.bends) : null;
+              const labelProps = {
+                fill: color,
+                fontSize: "11",
+                fontWeight: "600",
+                textAnchor: "middle" as const,
+                dominantBaseline: "middle" as const,
+                className: "select-none",
+                stroke: "#0a0a0a",
+                strokeWidth: 3.5,
+                paintOrder: "stroke" as const,
+              };
               return (
-                <g key={conn.id} className="pointer-events-auto cursor-grab" onMouseDown={(e) => handleConnectionMouseDown(e, conn)}>
+                <g
+                  key={conn.id}
+                  className="pointer-events-auto cursor-pointer"
+                  onMouseDown={(e) => handleConnectionMouseDown(e, conn)}
+                  onDoubleClick={(e) => handleConnectionDoubleClick(e, conn)}
+                >
                   <path d={path.d} fill="none" stroke="transparent" strokeWidth={16} />
                   <path
                     d={path.d}
@@ -731,18 +778,15 @@ export function SignalFlowCanvas({ data, onChange, exportRef, projectPicker, loa
                     strokeDasharray={conn.lineStyle === "dashed" ? "10 6" : undefined}
                     opacity={isSelected ? 1 : 0.8}
                   />
-                  {conn.label && (
-                    <text
-                      x={path.midX}
-                      y={path.midY - 6}
-                      fill={color}
-                      fontSize="11"
-                      fontWeight="600"
-                      textAnchor="middle"
-                      className="select-none"
-                    >
-                      {conn.label}
-                    </text>
+                  {labelPositions && (
+                    <>
+                      <text data-cable-label x={labelPositions.start.x} y={labelPositions.start.y} {...labelProps}>
+                        {conn.label}
+                      </text>
+                      <text data-cable-label x={labelPositions.end.x} y={labelPositions.end.y} {...labelProps}>
+                        {conn.label}
+                      </text>
+                    </>
                   )}
                   {isSelected &&
                     (conn.bends ?? []).map((bend, index) => (
@@ -1171,7 +1215,7 @@ export function SignalFlowCanvas({ data, onChange, exportRef, projectPicker, loa
                 </div>
                 <div className="space-y-2">
                   <p className="text-xs text-muted-foreground">
-                    Click a cable to add a bend point. Drag a point to move it. Click a point to select it, then delete it below or with the Delete key.
+                    Double-click a cable to add a bend point. Drag a point to move it. Click a point to select it, then delete it below or with the Delete key.
                   </p>
                   {conn.bends && selectedBendIndex !== null && selectedBendIndex < conn.bends.length && (
                     <button
