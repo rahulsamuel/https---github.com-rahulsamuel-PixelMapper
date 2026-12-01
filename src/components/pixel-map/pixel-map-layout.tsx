@@ -764,7 +764,7 @@ export function PixelMapLayout({ onlineUsers = [], onShareClick, projectSwitcher
                 <Suspense fallback={<TabContentSkeleton centered />}><TestVideoView /></Suspense>
               </TabsContent>
               {isAdmin && (
-                <TabsContent value="tech-doc" className="mt-0 p-4 flex justify-center items-start">
+                <TabsContent value="tech-doc" className="mt-0 p-4 flex justify-center items-start data-[state=inactive]:hidden">
                   <Suspense fallback={<TabContentSkeleton centered />}><TechnicalDocumentView /></Suspense>
                 </TabsContent>
               )}
