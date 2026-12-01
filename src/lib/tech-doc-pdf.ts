@@ -166,7 +166,7 @@ function drawDataLabelBadge(
   pdf.setFont("helvetica", "bold");
   pdf.setFontSize(fontSize);
   pdf.setTextColor(...DATA_BADGE_TEXT_COLOR);
-  pdf.text(label, x, centerY + fontSize * 0.35, { align: "center" });
+  pdf.text(label, x, centerY, { align: "center", baseline: "middle" });
 }
 
 function drawDeviceCards(
