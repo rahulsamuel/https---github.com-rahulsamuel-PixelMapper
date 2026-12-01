@@ -130,7 +130,13 @@ function DeviceNode({ device, deviceIndex, deviceCount }: { device: TechDocDevic
                   <>
                     {dataPortLabel && (
                       <>
-                        <span className="shrink-0 font-bold" style={{ color: isBackup ? "#ef4444" : "#22c55e" }}>→</span>
+                        <span
+                          className="shrink-0 font-bold"
+                          style={{
+                            color: isBackup ? "#ef4444" : "#22c55e",
+                            transform: index % 2 === 0 ? undefined : "translateX(clamp(6px, 0.8vw, 12px))",
+                          }}
+                        >→</span>
                         <span
                           className={isShortDataPortLabel
                             ? "inline-flex h-[clamp(12px,1.25vw,18px)] w-[clamp(12px,1.25vw,18px)] shrink-0 items-center justify-center rounded-full p-0 font-bold leading-none text-black"
@@ -138,6 +144,7 @@ function DeviceNode({ device, deviceIndex, deviceCount }: { device: TechDocDevic
                           style={{
                             ...getDataLabelStyle(dataPortLabel),
                             backgroundColor: isBackup ? "#ef4444" : "#22c55e",
+                            transform: index % 2 === 0 ? undefined : "translateX(clamp(6px, 0.8vw, 12px))",
                           }}
                         >
                           {dataPortLabel}

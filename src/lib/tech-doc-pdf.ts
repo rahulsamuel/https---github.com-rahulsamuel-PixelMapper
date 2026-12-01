@@ -137,7 +137,7 @@ function drawFittedPortLabel(
 
 const DATA_BADGE_HEIGHT = 6;
 const DATA_BADGE_FONT_SIZE = 5.5;
-const DATA_PORT_ROW_SPACING = 6.5;
+const DATA_PORT_ROW_SPACING = 4.2;
 const DATA_BADGE_TEXT_COLOR: [number, number, number] = [0, 0, 0];
 
 function getDataLabelBadgeWidth(pdf: JsPDFType, label: string, height = DATA_BADGE_HEIGHT): number {
@@ -182,10 +182,10 @@ function drawDeviceCards(
   const gap = 4;
   const connectionWidth = dataWiring
     ? Math.max(
-        24,
+        32,
         ...devices.flatMap((device) => device.ports
           .filter((port) => port.direction === "output")
-          .map((port) => getDataLabelBadgeWidth(pdf, getTechDocDataPortLabel(device, port.id)) + 12))
+          .map((port) => getDataLabelBadgeWidth(pdf, getTechDocDataPortLabel(device, port.id)) + 16))
       )
     : 0;
   const maxCardWidth = (width - gap * (devices.length - 1) - connectionWidth * devices.length) / devices.length;
@@ -250,7 +250,8 @@ function drawDeviceCards(
           const destinationLabel = getTechDocDataPortLabel(device, output.id);
           if (!destinationLabel) continue;
           const badgeWidth = getDataLabelBadgeWidth(pdf, destinationLabel);
-          const destinationX = x + nodeWidth + connectionWidth / 2;
+          const destinationColumn = portIndex % 2 === 0 ? 0.34 : 0.72;
+          const destinationX = x + nodeWidth + connectionWidth * destinationColumn;
           const destinationY = portY - 1.3;
           pdf.setDrawColor(...connectionColor);
           pdf.setLineWidth(0.7);
