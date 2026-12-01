@@ -160,30 +160,31 @@ export function TechnicalDocumentProvider({ children }: { children: ReactNode })
 
   useEffect(() => {
     let cancelled = false;
-    (async () => {
-      for (const section of doc.sections) {
-        const imagePaths = getTechDocSectionImagePaths(section);
-        for (const [imageIndex, storagePath] of imagePaths.entries()) {
-          const imageKey = getTechDocImageKey(section.key, imageIndex);
-          const existing = imageUrls[imageKey];
-          if (existing?.url || existing?.loading) continue;
-          setImageUrls((previous) => ({
-            ...previous,
-            [imageKey]: { url: null, fileName: storagePath, loading: true },
-          }));
-          const url = await getTechDocImageUrl(storagePath);
-          if (cancelled) return;
-          setImageUrls((previous) => ({
-            ...previous,
-            [imageKey]: {
-              url,
-              fileName: storagePath.split("/").pop() ?? null,
-              loading: false,
-            },
-          }));
-        }
-      }
-    })();
+    const pending = doc.sections.flatMap((section) => getTechDocSectionImagePaths(section).map((storagePath, imageIndex) => ({
+      imageKey: getTechDocImageKey(section.key, imageIndex),
+      storagePath,
+    }))).filter(({ imageKey }) => !imageUrls[imageKey]?.url && !imageUrls[imageKey]?.loading);
+
+    if (pending.length === 0) return () => { cancelled = true; };
+
+    const loadingEntries = Object.fromEntries(pending.map(({ imageKey, storagePath }) => [
+      imageKey,
+      { url: null, fileName: storagePath, loading: true },
+    ]));
+    setImageUrls((previous) => ({ ...previous, ...loadingEntries }));
+
+    Promise.all(pending.map(async ({ imageKey, storagePath }) => {
+      const url = await getTechDocImageUrl(storagePath);
+      return [imageKey, {
+        url,
+        fileName: storagePath.split("/").pop() ?? null,
+        loading: false,
+      }] as const;
+    })).then((entries) => {
+      if (cancelled) return;
+      setImageUrls((previous) => ({ ...previous, ...Object.fromEntries(entries) }));
+    });
+
     return () => { cancelled = true; };
     // The image map is intentionally read as a cache while sections change.
     // eslint-disable-next-line react-hooks/exhaustive-deps
