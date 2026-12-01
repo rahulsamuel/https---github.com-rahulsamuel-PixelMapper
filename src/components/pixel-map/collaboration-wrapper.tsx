@@ -105,8 +105,16 @@ export function CollaborationWrapper() {
       toast({ title: "Error", description: "Could not load project.", variant: "destructive" });
       return;
     }
-    applyProject(data);
-    setProjectLoading(false);
+    try {
+      applyProject(data);
+      restoreStoredScreen(data);
+      setProjectLoadError(null);
+    } catch (cause) {
+      console.error("src/components/pixel-map/collaboration-wrapper.tsx:", cause);
+      setProjectLoadError("This project could not be opened. Please try again.");
+    } finally {
+      setProjectLoading(false);
+    }
 
     const url = new URL(window.location.href);
     url.searchParams.set("project", projectId);
@@ -133,10 +141,16 @@ export function CollaborationWrapper() {
 
     const cached = getCachedCloudProject(projectId);
     if (appliedRef.current?.id !== projectId && cached) {
-      applyProject(cached);
-      restoreStoredScreen(cached);
-      setProjectLoadError(null);
-      setProjectLoading(false);
+      try {
+        applyProject(cached);
+        restoreStoredScreen(cached);
+        setProjectLoadError(null);
+        setProjectLoading(false);
+      } catch (cause) {
+        console.error("src/components/pixel-map/collaboration-wrapper.tsx:", cause);
+        setProjectLoadError("This project could not be opened. Please try again.");
+        setProjectLoading(false);
+      }
     } else if (!cached) {
       setProjectLoading(true);
     }
@@ -167,10 +181,16 @@ export function CollaborationWrapper() {
         setProjectLoading(false);
         return;
       }
-      applyProject(data);
-      restoreStoredScreen(data);
-      setProjectLoadError(null);
-      setProjectLoading(false);
+      try {
+        applyProject(data);
+        restoreStoredScreen(data);
+        setProjectLoadError(null);
+      } catch (cause) {
+        console.error("src/components/pixel-map/collaboration-wrapper.tsx:", cause);
+        setProjectLoadError("This project could not be opened. Please try again.");
+      } finally {
+        setProjectLoading(false);
+      }
     });
     return () => {
       stale = true;
