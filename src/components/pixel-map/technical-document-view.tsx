@@ -114,6 +114,8 @@ function DeviceNode({ device, deviceIndex, deviceCount }: { device: TechDocDevic
         <div className="min-w-0 space-y-[2%]">
           {Array.from({ length: rows }, (_, index) => {
             const port = outputs[index];
+            const dataPortLabel = port ? getTechDocDataPortLabel(device, port.id) : "";
+            const isShortDataPortLabel = dataPortLabel.length <= 3;
             return (
               <div key={port?.id ?? `output-${index}`} className="flex min-w-0 items-center justify-end gap-2 text-[clamp(5px,0.62vw,9px)] leading-tight">
                 <span
@@ -126,17 +128,19 @@ function DeviceNode({ device, deviceIndex, deviceCount }: { device: TechDocDevic
                 <span className="h-[clamp(5px,0.65vw,9px)] w-[clamp(5px,0.65vw,9px)] shrink-0 rounded-full border-2 border-slate-950" style={{ backgroundColor: port ? PORT_COLORS[port.portType] ?? PORT_COLORS.custom : "transparent" }} />
                 {port && (
                   <>
-                    {getTechDocDataPortLabel(device, port.id) && (
+                    {dataPortLabel && (
                       <>
                         <span className="shrink-0 font-bold" style={{ color: isBackup ? "#ef4444" : "#22c55e" }}>→</span>
                         <span
-                          className="inline-flex h-[clamp(8px,0.9vw,13px)] min-w-[clamp(12px,1.25vw,17px)] shrink-0 items-center justify-center rounded-full px-1 font-bold leading-none text-white"
+                          className={isShortDataPortLabel
+                            ? "inline-flex h-[clamp(10px,1vw,14px)] w-[clamp(10px,1vw,14px)] shrink-0 items-center justify-center rounded-full p-0 font-bold leading-none text-white"
+                            : "inline-flex h-[clamp(10px,1vw,14px)] min-w-[clamp(16px,1.6vw,24px)] shrink-0 items-center justify-center rounded-full px-1 font-bold leading-none text-white"}
                           style={{
-                            ...getDataLabelStyle(getTechDocDataPortLabel(device, port.id)),
+                            ...getDataLabelStyle(dataPortLabel),
                             backgroundColor: isBackup ? "#ef4444" : "#22c55e",
                           }}
                         >
-                          {getTechDocDataPortLabel(device, port.id)}
+                          {dataPortLabel}
                         </span>
                       </>
                     )}

@@ -135,10 +135,33 @@ function drawFittedPortLabel(
   pdf.text(label, x, y, { align });
 }
 
+const DATA_BADGE_HEIGHT = 8;
+
 function getDataLabelBadgeWidth(pdf: JsPDFType, label: string): number {
   pdf.setFont("helvetica", "bold");
   pdf.setFontSize(5.5);
-  return Math.max(8, pdf.getTextWidth(label) + 4);
+  return label.length <= 3 ? DATA_BADGE_HEIGHT : Math.max(DATA_BADGE_HEIGHT, pdf.getTextWidth(label) + 5);
+}
+
+function drawDataLabelBadge(
+  pdf: JsPDFType,
+  label: string,
+  x: number,
+  centerY: number,
+  color: [number, number, number],
+): void {
+  const width = getDataLabelBadgeWidth(pdf, label);
+  const top = centerY - DATA_BADGE_HEIGHT / 2;
+  pdf.setFillColor(...color);
+  if (width <= DATA_BADGE_HEIGHT + 0.5) {
+    pdf.circle(x, centerY, DATA_BADGE_HEIGHT / 2, "F");
+  } else {
+    pdf.roundedRect(x - width / 2, top, width, DATA_BADGE_HEIGHT, DATA_BADGE_HEIGHT / 2, DATA_BADGE_HEIGHT / 2, "F");
+  }
+  pdf.setFont("helvetica", "bold");
+  pdf.setFontSize(5.5);
+  pdf.setTextColor(...WHITE);
+  pdf.text(label, x, centerY + 1.8, { align: "center" });
 }
 
 function drawDeviceCards(
@@ -221,15 +244,11 @@ function drawDeviceCards(
           const badgeWidth = getDataLabelBadgeWidth(pdf, destinationLabel);
           const destinationX = x + nodeWidth + connectionWidth / 2;
           pdf.setDrawColor(...connectionColor);
-          pdf.setFillColor(...connectionColor);
           pdf.setLineWidth(0.7);
           pdf.line(x + nodeWidth - 2, portY - 1.3, destinationX - badgeWidth / 2 - 3, portY - 1.3);
+          pdf.setFillColor(...connectionColor);
           pdf.triangle(destinationX - badgeWidth / 2 - 4, portY - 2.7, destinationX - badgeWidth / 2 - 4, portY + 0.1, destinationX - badgeWidth / 2 - 1, portY - 1.3, "F");
-          pdf.roundedRect(destinationX - badgeWidth / 2, portY - 3.8, badgeWidth, 5, 2.5, 2.5, "F");
-          pdf.setFont("helvetica", "bold");
-          pdf.setFontSize(5.5);
-          pdf.setTextColor(...WHITE);
-          pdf.text(destinationLabel, destinationX, portY - 0.2, { align: "center" });
+          drawDataLabelBadge(pdf, destinationLabel, destinationX, portY - 1.3, connectionColor);
         }
       }
     }
