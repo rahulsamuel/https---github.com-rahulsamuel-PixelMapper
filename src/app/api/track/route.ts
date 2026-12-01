@@ -12,6 +12,7 @@ const TRACKED_TYPES = new Set([
 ]);
 
 const MAX_PROJECT_DATA_CHARS = 2_000_000;
+const MAX_ACTIVITY_DATA_CHARS = 20_000;
 
 const bodySchema = z.object({
   eventType: plainText(50, 1),
@@ -57,6 +58,31 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ message: 'Authentication required' }, { status: 401 });
     }
     const userId = user.id;
+    const rawActivityData = Object.fromEntries(
+      Object.entries(eventData).filter(([key]) => key !== 'thumbnail' && key !== 'projectData').slice(0, 50),
+    );
+    const serializedActivityData = JSON.stringify(rawActivityData);
+    const activityData = serializedActivityData.length <= MAX_ACTIVITY_DATA_CHARS
+      ? rawActivityData
+      : { summary: 'Some event details were omitted because they exceeded the activity log limit.' };
+    const getText = (value: unknown, maxLength: number): string | null => {
+      if (typeof value !== 'string') return null;
+      const trimmed = value.trim();
+      return trimmed ? trimmed.slice(0, maxLength) : null;
+    };
+    const activityName = getText(eventData.name, 120) ?? eventType.replace(/[-_]+/g, ' ');
+    const activityPagePath = getText(eventData.pagePath, 200);
+    const activitySessionId = getText(eventData.sessionId, 100);
+    const { error: activityError } = await trackingClient.from('user_activity_events').insert({
+      user_id: userId,
+      event_type: eventType,
+      event_name: activityName,
+      page_path: activityPagePath,
+      session_id: activitySessionId,
+      event_data: activityData,
+      ip_address: clientIp(req.headers),
+    });
+    if (activityError) console.error('Activity event insert failed:', activityError.message);
 
     if (eventType === 'download') {
       const parsed = downloadEventSchema.safeParse(eventData);
@@ -69,7 +95,7 @@ export async function POST(req: NextRequest) {
       } = parsed.data;
 
       if (type && TRACKED_TYPES.has(type)) {
-        await trackingClient.from('pixel_map_snapshots').insert({
+        const { error: snapshotError } = await trackingClient.from('pixel_map_snapshots').insert({
           user_id: userId,
           session_id: sessionId ?? '',
           screen_name: screenName ?? filename ?? type,
@@ -81,6 +107,7 @@ export async function POST(req: NextRequest) {
           filename: filename ?? '',
           ip_address: clientIp(req.headers),
         });
+        if (snapshotError) console.error('Snapshot insert failed:', snapshotError.message);
       }
     }
 

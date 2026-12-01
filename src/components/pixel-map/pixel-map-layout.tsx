@@ -91,6 +91,7 @@ import { TestVideoControls } from "./test-video-controls";
 import { TestVideoSettingsProvider } from "./test-video-settings";
 import { TechnicalDocumentProvider } from "./technical-document-context";
 import { TechnicalDocumentControls } from "./technical-document-controls";
+import { trackActivity } from "@/lib/user-activity";
 
 
 export function PixelMapLayout({ onlineUsers = [], onShareClick, projectSwitcher }: { onlineUsers?: PresenceUser[]; onShareClick?: () => void; projectSwitcher?: React.ReactNode }) {
@@ -219,6 +220,24 @@ export function PixelMapLayout({ onlineUsers = [], onShareClick, projectSwitcher
   const handleTabChange = (tab: string) => {
     setActiveTab(tab);
   };
+
+  useEffect(() => {
+    const tabLabels: Record<string, string> = {
+      grid: "LED Grid",
+      wiring: "Wiring Diagram",
+      raster: "Raster Map",
+      deliverables: "Content Deliverables",
+      equipment: "Equipment",
+      "test-video": "Test Video",
+      "tech-doc": "Technical Document",
+    };
+    void trackActivity("tool_view", {
+      name: `Opened ${tabLabels[activeTab] ?? activeTab}`,
+      pagePath: "/app",
+      tab: activeTab,
+      screenName: currentScreen.name,
+    });
+  }, [activeTab, currentScreen.name]);
 
   const dataPortsCount = wiringData ? wiringData.filter(d => d.dataLabel).length : 0;
   const powerPortsCount = wiringData ? wiringData.filter(d => d.powerPortLabel).length : 0;

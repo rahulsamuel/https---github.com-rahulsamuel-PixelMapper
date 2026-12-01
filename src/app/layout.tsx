@@ -6,6 +6,7 @@ import { AuthProvider } from '@/contexts/auth-context';
 import { SaveActivityProvider } from '@/contexts/save-activity-context';
 import { GlobalHeader } from '@/components/layout/global-header';
 import { FeedbackPromptProvider } from '@/components/feedback/feedback-prompt';
+import { ActivityTracker } from '@/components/analytics/activity-tracker';
 
 export const metadata: Metadata = {
   title: 'MapMyLED',
@@ -26,6 +27,7 @@ export default function RootLayout({
       <head />
       <body className="font-body antialiased min-h-svh">
         <AuthProvider>
+          <ActivityTracker />
           <SaveActivityProvider>
           <FeedbackPromptProvider>
             <div className="flex flex-col min-h-svh">

@@ -16,6 +16,7 @@ import {
   readStoredSelection,
   writeStoredSelection,
 } from "@/hooks/use-saved-pixel-map-selection";
+import { trackActivity } from "@/lib/user-activity";
 import {
   getCachedCloudProject,
   getCloudProject,
@@ -77,6 +78,7 @@ export function CollaborationWrapper() {
   const [projectLoadError, setProjectLoadError] = useState<string | null>(null);
   const gridRef = useRef<HTMLDivElement>(null);
   const appliedRef = useRef<{ id: string; updatedAt: string } | null>(null);
+  const trackedProjectRef = useRef<string | null>(null);
   const refreshedKeyRef = useRef<string | null>(null);
 
   useCollaborationNotifications();
@@ -86,6 +88,15 @@ export function CollaborationWrapper() {
     setProjectName(project.projectName);
     setActiveProjectId(project.id);
     appliedRef.current = { id: project.id, updatedAt: project.updatedAt };
+    if (trackedProjectRef.current !== project.id) {
+      trackedProjectRef.current = project.id;
+      void trackActivity("project_open", {
+        name: `Opened ${project.projectName}`,
+        pagePath: "/app",
+        projectId: project.id,
+        projectName: project.projectName,
+      });
+    }
   }, [loadProjectData, setActiveProjectId, setProjectName]);
 
   const restoreStoredScreen = useCallback((project: CloudProject) => {
@@ -246,6 +257,12 @@ export function CollaborationWrapper() {
       return;
     }
     setActiveProjectId(projectId);
+    void trackActivity("project_save", {
+      name: `Saved ${projectName}`,
+      pagePath: "/app",
+      projectId,
+      projectName,
+    });
     setShareDialogOpen(true);
   }, [user, activeProjectId, getProjectData, projectName, setActiveProjectId, toast]);
 
@@ -255,6 +272,8 @@ export function CollaborationWrapper() {
     startNewProject();
     setActiveProjectId(null);
     appliedRef.current = null;
+    trackedProjectRef.current = null;
+    void trackActivity("project_create", { name: "Started a new project", pagePath: "/app" });
     localStorage.removeItem(SELECTED_PROJECT_STORAGE_KEY);
     const url = new URL(window.location.href);
     url.searchParams.delete("project");

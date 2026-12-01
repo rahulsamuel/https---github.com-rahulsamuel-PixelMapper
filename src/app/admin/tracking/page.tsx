@@ -20,6 +20,8 @@ import { formatCents } from '@/lib/product-checkout';
 import { formatReceiptDate, type Receipt, type ReceiptItem } from '@/lib/receipts';
 import { downloadReceiptPdf } from '@/lib/receipt-pdf';
 import { ReceiptDetailDialog } from '@/components/receipts/receipt-detail-dialog';
+import { UserActivityDialog } from '@/components/admin/user-activity-dialog';
+import type { ActivityEvent } from '@/lib/user-activity';
 
 const DOWNLOAD_TYPE_LABEL: Record<string, string> = {
   'wiring-diagram': 'Wiring Diagram',
@@ -149,6 +151,8 @@ function TrackingPageInner() {
   const tab = requestedTab === 'tracking' || requestedTab === 'messages' || requestedTab === 'purchases' ? requestedTab : 'users';
 
   const [snapshots, setSnapshots] = useState<Snapshot[]>([]);
+  const [activityEvents, setActivityEvents] = useState<ActivityEvent[]>([]);
+  const [selectedActivityUser, setSelectedActivityUser] = useState<UserRow | null>(null);
   const [users, setUsers] = useState<UserRow[]>([]);
   const [products, setProducts] = useState<LedProduct[]>([]);
   const [receipts, setReceipts] = useState<AdminReceiptRow[]>([]);
@@ -173,17 +177,19 @@ function TrackingPageInner() {
   const fetchData = useCallback(async () => {
     setFetching(true);
     setFetchError(null);
-    const [snapRes, userRes, prodRes, msgRes, recRes] = await Promise.all([
+    const [snapRes, userRes, prodRes, msgRes, recRes, activityRes] = await Promise.all([
       supabase.from('pixel_map_snapshots').select('id, user_id, session_id, screen_name, grid_width, grid_height, download_type, filename, ip_address, created_at').not('user_id', 'is', null).order('created_at', { ascending: false }).limit(500),
       supabase.from('users').select('id, email, full_name, company, is_admin, created_at').order('created_at', { ascending: false }),
       supabase.from('led_products').select('*').order('created_at', { ascending: false }),
       supabase.from('contact_messages').select('*').order('created_at', { ascending: false }),
       supabase.from('receipts').select('id, user_id, receipt_number, status, customer_email, items, product_fee_cents, processing_fee_cents, total_cents, currency, paid_at, created_at').order('created_at', { ascending: false }),
+      supabase.from('user_activity_events').select('id, user_id, event_type, event_name, page_path, session_id, event_data, ip_address, created_at').order('created_at', { ascending: false }).limit(5000),
     ]);
-    const firstError = snapRes.error ?? userRes.error ?? prodRes.error ?? msgRes.error ?? recRes.error;
+    const firstError = snapRes.error ?? userRes.error ?? prodRes.error ?? msgRes.error ?? recRes.error ?? activityRes.error;
     if (firstError) setFetchError(firstError.message);
     const snapshotRows = snapRes.data ?? [];
     setSnapshots(snapshotRows);
+    setActivityEvents((activityRes.data ?? []) as ActivityEvent[]);
     setUsers(userRes.data ?? []);
     setProducts(prodRes.data ?? []);
     setMessages(msgRes.data ?? []);
@@ -218,6 +224,17 @@ function TrackingPageInner() {
 
   const deliverableSnapshots = snapshots.filter(s => s.download_type && s.download_type !== 'grid-png' && s.download_type !== '');
   const allSnapshots = snapshots;
+  const activityCountByUser = new Map<string, number>();
+  const lastActivityByUser = new Map<string, string>();
+  for (const event of activityEvents) {
+    activityCountByUser.set(event.user_id, (activityCountByUser.get(event.user_id) ?? 0) + 1);
+    if (!lastActivityByUser.has(event.user_id)) lastActivityByUser.set(event.user_id, event.created_at);
+  }
+  for (const snapshot of snapshots) {
+    if (!snapshot.user_id) continue;
+    const current = lastActivityByUser.get(snapshot.user_id);
+    if (!current || new Date(snapshot.created_at).getTime() > new Date(current).getTime()) lastActivityByUser.set(snapshot.user_id, snapshot.created_at);
+  }
 
   const filteredUsers = users.filter(u =>
     !userSearch || u.email?.toLowerCase().includes(userSearch.toLowerCase()) ||
@@ -321,7 +338,7 @@ function TrackingPageInner() {
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           <StatCard icon={Users} label="Registered Users" value={users.length} color="bg-green-500/10 text-green-500" />
           <StatCard icon={Package} label="LED Products" value={products.length} color="bg-orange-500/10 text-orange-500" />
-          <StatCard icon={Monitor} label="All Tracked Events" value={allSnapshots.length} color="bg-blue-500/10 text-blue-500" />
+          <StatCard icon={Monitor} label="Activity Events" value={activityEvents.length} color="bg-blue-500/10 text-blue-500" />
           <StatCard icon={Mail} label="Contact Messages" value={messages.length} color="bg-purple-500/10 text-purple-500" />
         </div>
 
@@ -354,7 +371,10 @@ function TrackingPageInner() {
                     <th className="text-left px-4 py-3 font-medium text-muted-foreground">Company</th>
                     <th className="text-left px-4 py-3 font-medium text-muted-foreground">Role</th>
                     <th className="text-left px-4 py-3 font-medium text-muted-foreground">Joined</th>
-                    <th className="text-left px-4 py-3 font-medium text-muted-foreground">Maps</th>
+                    <th className="text-left px-4 py-3 font-medium text-muted-foreground">Downloads</th>
+                    <th className="text-left px-4 py-3 font-medium text-muted-foreground">Activity</th>
+                    <th className="text-left px-4 py-3 font-medium text-muted-foreground">Last active</th>
+                    <th className="text-right px-4 py-3 font-medium text-muted-foreground">Details</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/50">
@@ -372,6 +392,9 @@ function TrackingPageInner() {
                       </td>
                       <td className="px-4 py-3 text-muted-foreground text-xs">{new Date(u.created_at).toLocaleDateString()}</td>
                       <td className="px-4 py-3 text-muted-foreground">{deliverableSnapshots.filter(s => s.user_id === u.id).length}</td>
+                      <td className="px-4 py-3"><Badge variant={activityCountByUser.has(u.id) ? "default" : "secondary"}>{activityCountByUser.get(u.id) ?? 0}</Badge></td>
+                      <td className="px-4 py-3 text-xs text-muted-foreground whitespace-nowrap">{lastActivityByUser.get(u.id) ? new Date(lastActivityByUser.get(u.id)!).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'No activity yet'}</td>
+                      <td className="px-4 py-3 text-right"><Button variant="outline" size="sm" className="gap-1.5" onClick={() => setSelectedActivityUser(u)}><Activity className="h-3.5 w-3.5" />View activity</Button></td>
                     </tr>
                   ))}
                 </tbody>
@@ -623,6 +646,15 @@ function TrackingPageInner() {
             </div>
           </div>
         </div>
+      )}
+
+      {selectedActivityUser && (
+        <UserActivityDialog
+          user={selectedActivityUser}
+          events={activityEvents.filter(event => event.user_id === selectedActivityUser.id)}
+          snapshots={snapshots.filter(snapshot => snapshot.user_id === selectedActivityUser.id)}
+          onClose={() => setSelectedActivityUser(null)}
+        />
       )}
 
       <ReceiptDetailDialog
