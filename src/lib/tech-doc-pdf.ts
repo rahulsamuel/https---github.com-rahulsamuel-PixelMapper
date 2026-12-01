@@ -135,8 +135,9 @@ function drawFittedPortLabel(
   pdf.text(label, x, y, { align });
 }
 
-const DATA_BADGE_HEIGHT = 11;
-const DATA_BADGE_FONT_SIZE = 7.5;
+const DATA_BADGE_HEIGHT = 6;
+const DATA_BADGE_FONT_SIZE = 5.5;
+const DATA_PORT_ROW_SPACING = 6.5;
 const DATA_BADGE_TEXT_COLOR: [number, number, number] = [0, 0, 0];
 
 function getDataLabelBadgeWidth(pdf: JsPDFType, label: string, height = DATA_BADGE_HEIGHT): number {
@@ -192,14 +193,8 @@ function drawDeviceCards(
     const inputs = device.ports.filter((port) => port.direction === "input");
     const outputs = device.ports.filter((port) => port.direction === "output");
     const portRows = Math.max(inputs.length, outputs.length);
-    const connectedOutputCount = dataWiring
-      ? outputs.filter((port) => getTechDocDataPortLabel(device, port.id)).length
-      : 0;
-    const requestedHeight = Math.max(
-      42,
-      24 + portRows * 4.2,
-      connectedOutputCount > 0 ? 24 + connectedOutputCount * (DATA_BADGE_HEIGHT + 1.5) : 0,
-    );
+    const rowSpacing = dataWiring ? DATA_PORT_ROW_SPACING : 4.2;
+    const requestedHeight = Math.max(42, 24 + portRows * rowSpacing);
     const nodeHeight = Math.min(height, requestedHeight);
     const nodeRatio = device.width / Math.max(device.height, 70 + portRows * 22);
     const nodeWidth = Math.min(maxCardWidth, Math.max(42, nodeHeight * nodeRatio));
@@ -211,21 +206,8 @@ function drawDeviceCards(
   cardMetrics.forEach(({ device, inputs, outputs, nodeHeight, nodeWidth, portRows }, deviceIndex) => {
     const y = top + (height - nodeHeight) / 2;
     const isBackup = deviceIndex >= Math.ceil(cardMetrics.length / 2);
-    const visibleRows = Math.min(Math.max(1, Math.floor((nodeHeight - 20) / 4.2)), portRows);
-    const connectedOutputs = dataWiring
-      ? outputs.flatMap((port, index) => {
-          const label = getTechDocDataPortLabel(device, port.id);
-          return label ? [{ port, index, label }] : [];
-        })
-      : [];
-    const connectionLabelTop = y + 12;
-    const connectionLabelBottom = y + nodeHeight - 5;
-    const connectionLabelStep = connectedOutputs.length > 0
-      ? (connectionLabelBottom - connectionLabelTop) / connectedOutputs.length
-      : 0;
-    const connectionBadgeHeight = connectedOutputs.length > 0
-      ? Math.min(DATA_BADGE_HEIGHT, Math.max(4.5, connectionLabelStep - 1))
-      : DATA_BADGE_HEIGHT;
+    const rowSpacing = dataWiring ? DATA_PORT_ROW_SPACING : 4.2;
+    const visibleRows = Math.min(Math.max(1, Math.floor((nodeHeight - 20) / rowSpacing)), portRows);
 
     pdf.setFillColor(...NODE_BACKGROUND);
     pdf.setDrawColor(...NODE_BORDER);
@@ -245,7 +227,7 @@ function drawDeviceCards(
     pdf.text(truncateText(device.type.replaceAll("-", " ").toUpperCase(), 16), x + nodeWidth - 5, y + 6.5, { align: "right" });
 
     for (let portIndex = 0; portIndex < visibleRows; portIndex++) {
-      const portY = y + 17 + portIndex * 4.2;
+      const portY = y + 17 + portIndex * rowSpacing;
       const input = inputs[portIndex];
       const output = outputs[portIndex];
       if (input) {
@@ -265,19 +247,17 @@ function drawDeviceCards(
         drawFittedPortLabel(pdf, output.label, x + nodeWidth - 9, portY, Math.max(8, nodeWidth - 14), "right");
         if (dataWiring) {
           const connectionColor: [number, number, number] = isBackup ? [239, 68, 68] : [34, 197, 94];
-          const connectedOutput = connectedOutputs.find((candidate) => candidate.port.id === output.id);
-          if (!connectedOutput) continue;
-          const badgeIndex = connectedOutputs.indexOf(connectedOutput);
-          const destinationLabel = connectedOutput.label;
-          const badgeWidth = getDataLabelBadgeWidth(pdf, destinationLabel, connectionBadgeHeight);
+          const destinationLabel = getTechDocDataPortLabel(device, output.id);
+          if (!destinationLabel) continue;
+          const badgeWidth = getDataLabelBadgeWidth(pdf, destinationLabel);
           const destinationX = x + nodeWidth + connectionWidth / 2;
-          const destinationY = connectionLabelTop + connectionLabelStep * (badgeIndex + 0.5);
+          const destinationY = portY - 1.3;
           pdf.setDrawColor(...connectionColor);
           pdf.setLineWidth(0.7);
-          pdf.line(x + nodeWidth - 2, portY - 1.3, destinationX - badgeWidth / 2 - 3, destinationY);
+          pdf.line(x + nodeWidth - 2, destinationY, destinationX - badgeWidth / 2 - 3, destinationY);
           pdf.setFillColor(...connectionColor);
           pdf.triangle(destinationX - badgeWidth / 2 - 4, destinationY - 1.4, destinationX - badgeWidth / 2 - 4, destinationY + 1.4, destinationX - badgeWidth / 2 - 1, destinationY, "F");
-          drawDataLabelBadge(pdf, destinationLabel, destinationX, destinationY, connectionColor, connectionBadgeHeight);
+          drawDataLabelBadge(pdf, destinationLabel, destinationX, destinationY, connectionColor);
         }
       }
     }
@@ -339,7 +319,7 @@ export async function buildTechDocPdf(
       const outputCount = device.ports.filter((port) => port.direction === "output").length;
       return Math.max(inputCount, outputCount);
     }));
-    const estimatedCardHeight = Math.max(42, 24 + maxDevicePortRows * 4.2);
+    const estimatedCardHeight = Math.max(42, 24 + maxDevicePortRows * (page.dataWiring ? DATA_PORT_ROW_SPACING : 4.2));
     const deviceAreaHeight = hasDevices ? 8 + estimatedCardHeight : 0;
     const deviceGap = hasDevices ? 3 : 0;
     const imageFrameBottom = frameBottom - deviceAreaHeight - deviceGap;
