@@ -351,7 +351,7 @@ export function DeliverablesView() {
           <Printer className="mr-2 size-4" /> Print
         </Button>
       </div>
-      <div ref={contentRef} className="rounded-2xl overflow-hidden" style={{ background: '#CBD5E1' }}>
+      <div ref={contentRef} className="rounded-2xl overflow-hidden" style={{ background: '#13151d' }}>
         <div className="max-w-[900px] mx-auto bg-white rounded-2xl overflow-hidden">
           {/* ─── Header with embedded project info ─── */}
           <div className="px-12 py-10 text-white" style={{ background: '#0F172A' }}>
