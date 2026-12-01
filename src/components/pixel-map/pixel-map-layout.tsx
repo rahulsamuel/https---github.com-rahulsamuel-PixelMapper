@@ -754,7 +754,7 @@ export function PixelMapLayout({ onlineUsers = [], onShareClick, projectSwitcher
                   <Suspense fallback={<TabContentSkeleton />}><RasterMapPreview /></Suspense>
                 </div>
               </TabsContent>
-              <TabsContent value="equipment" className="mt-0 p-8 flex justify-center items-start">
+              <TabsContent value="equipment" className="mt-0 p-8 flex justify-center items-start data-[state=inactive]:hidden">
                 <Suspense fallback={<TabContentSkeleton centered />}><EquipmentView /></Suspense>
               </TabsContent>
               <TabsContent value="deliverables" className="mt-0 p-8 flex justify-center items-start">
