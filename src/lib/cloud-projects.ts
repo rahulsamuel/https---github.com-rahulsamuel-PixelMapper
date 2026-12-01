@@ -17,6 +17,24 @@ export interface CloudProject {
 const projectCache = new Map<string, CloudProject>();
 let summaryCache: { userId: string; items: CloudProjectSummary[] } | null = null;
 
+const PROJECT_FETCH_TIMEOUT_MS = 15_000;
+
+function withTimeout<T>(promise: PromiseLike<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("timeout")), ms);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (cause) => {
+        clearTimeout(timer);
+        reject(cause);
+      }
+    );
+  });
+}
+
 export function getCachedCloudProject(projectId: string): CloudProject | null {
   return projectCache.get(projectId) ?? null;
 }
@@ -226,28 +244,36 @@ export async function getUserCloudProjectSummaries(
 export async function getCloudProject(
   projectId: string
 ): Promise<{ data: CloudProject | null; error: string | null }> {
-  const { data, error } = await supabase
-    .from("pixel_map_projects")
-    .select("id, user_id, project_name, project_data, created_at, updated_at")
-    .eq("id", projectId)
-    .maybeSingle();
+  try {
+    const { data, error } = await withTimeout(
+      supabase
+        .from("pixel_map_projects")
+        .select("id, user_id, project_name, project_data, created_at, updated_at")
+        .eq("id", projectId)
+        .maybeSingle(),
+      PROJECT_FETCH_TIMEOUT_MS
+    );
 
-  if (error) {
-    console.error('src/lib/cloud-projects.ts:', error.message);
-    return { data: null, error: 'Something went wrong. Please try again.' };
+    if (error) {
+      console.error('src/lib/cloud-projects.ts:', error.message);
+      return { data: null, error: 'Something went wrong. Please try again.' };
+    }
+    if (!data) return { data: null, error: null };
+
+    const project: CloudProject = {
+      id: data.id,
+      userId: data.user_id,
+      projectName: data.project_name,
+      projectData: data.project_data as ProjectData,
+      createdAt: data.created_at,
+      updatedAt: data.updated_at,
+    };
+    projectCache.set(project.id, project);
+    return { data: project, error: null };
+  } catch {
+    console.error('src/lib/cloud-projects.ts: project fetch timed out');
+    return { data: null, error: 'Loading this project timed out. Check your connection and try again.' };
   }
-  if (!data) return { data: null, error: null };
-
-  const project: CloudProject = {
-    id: data.id,
-    userId: data.user_id,
-    projectName: data.project_name,
-    projectData: data.project_data as ProjectData,
-    createdAt: data.created_at,
-    updatedAt: data.updated_at,
-  };
-  projectCache.set(project.id, project);
-  return { data: project, error: null };
 }
 
 export async function deleteCloudProject(
