@@ -318,7 +318,7 @@ export function DeliverablesView() {
   }, []);
 
   return (
-    <div className="w-[1000px] space-y-6 pb-20" style={{ background: '#E2E8F0' }}>
+    <div className="w-[1000px] space-y-6 pb-20" style={{ background: '#13151d' }}>
       <div className="no-print flex flex-wrap items-center justify-end gap-3 bg-[#13151d] p-4">
         <Button variant="outline" size="sm" onClick={() => setShowScreenSelector(v => !v)} className="border-slate-500 bg-transparent text-white hover:bg-slate-800 hover:text-white">
           <Monitor className="mr-2 size-4" /> Screens ({selectedScreens.length}/{screens.length})
