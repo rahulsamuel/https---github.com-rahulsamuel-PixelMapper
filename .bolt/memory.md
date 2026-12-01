@@ -21,6 +21,7 @@
 - Similar form patterns exist in both category dialog and cable dialog.
 - Device form distinguishes **Device Type** (technical kind) from **Display Category** (Signal Flow group) via purpose-labeled fields with descriptive helper text; device type names render in human-readable format.
 - Technical Document device cards display port labels; labels should be width-aware — long labels scale down to fit, short labels remain larger for readability. Connection badges are visually separated from port names. Applies to both on-screen preview and PDF download.
+- Connection badges (e.g., green markers beside devices) must be clearly visible: larger size, bold black text on colored badge for strong contrast. Short labels render as circles; longer labels render as rounded pills. Applies to both on-screen preview and PDF.
 
 ## Decisions, constraints & rationale
 
@@ -31,8 +32,9 @@
 - Device color is derived from its category color, not stored independently; category selection in any flow (including Add Signal Flow) propagates the category color to the device.
 - Existing active categories had no duplicate colors at time of implementation.
 - **Device Type** and **Category** are intentionally separate concepts, not redundant: Device Type = technical device kind (e.g., Matrix Router, LED Processor, Media Server); Category = Signal Flow display group (e.g., Video Routing, LED Processors, custom). A device type can belong to any category. Decision: keep both fields, clarify distinction via labels/descriptions rather than merge.
-- Technical Document has separate rendering logic for on-screen preview vs PDF; both were updated to share the same port-label readability behavior.
+- Technical Document has separate rendering logic for on-screen preview vs PDF; both were updated to share the same port-label readability and connection-badge visibility behavior.
 - Port labels use flexible/width-aware sizing rather than fixed character limits; PDF labels scale font size down only when exceeding card width.
+- Connection badges were previously using small white text on small colored circles, causing poor visibility. Fixed: enlarged badges, bold black text for contrast, circle for short labels / rounded pill for long labels.
 - Typecheck, production build, and diagnostics all pass.
 
 ## Open questions & assumptions
