@@ -139,10 +139,10 @@ const DATA_BADGE_HEIGHT = 11;
 const DATA_BADGE_FONT_SIZE = 7.5;
 const DATA_BADGE_TEXT_COLOR: [number, number, number] = [0, 0, 0];
 
-function getDataLabelBadgeWidth(pdf: JsPDFType, label: string): number {
+function getDataLabelBadgeWidth(pdf: JsPDFType, label: string, height = DATA_BADGE_HEIGHT): number {
   pdf.setFont("helvetica", "bold");
-  pdf.setFontSize(DATA_BADGE_FONT_SIZE);
-  return label.length <= 3 ? DATA_BADGE_HEIGHT : Math.max(DATA_BADGE_HEIGHT, pdf.getTextWidth(label) + 6);
+  pdf.setFontSize(Math.max(5, DATA_BADGE_FONT_SIZE * height / DATA_BADGE_HEIGHT));
+  return label.length <= 3 ? height : Math.max(height, pdf.getTextWidth(label) + 6);
 }
 
 function drawDataLabelBadge(
@@ -151,19 +151,21 @@ function drawDataLabelBadge(
   x: number,
   centerY: number,
   color: [number, number, number],
+  height = DATA_BADGE_HEIGHT,
 ): void {
-  const width = getDataLabelBadgeWidth(pdf, label);
-  const top = centerY - DATA_BADGE_HEIGHT / 2;
+  const width = getDataLabelBadgeWidth(pdf, label, height);
+  const top = centerY - height / 2;
+  const fontSize = Math.max(5, DATA_BADGE_FONT_SIZE * height / DATA_BADGE_HEIGHT);
   pdf.setFillColor(...color);
-  if (width <= DATA_BADGE_HEIGHT + 0.5) {
-    pdf.circle(x, centerY, DATA_BADGE_HEIGHT / 2, "F");
+  if (width <= height + 0.5) {
+    pdf.circle(x, centerY, height / 2, "F");
   } else {
-    pdf.roundedRect(x - width / 2, top, width, DATA_BADGE_HEIGHT, DATA_BADGE_HEIGHT / 2, DATA_BADGE_HEIGHT / 2, "F");
+    pdf.roundedRect(x - width / 2, top, width, height, height / 2, height / 2, "F");
   }
   pdf.setFont("helvetica", "bold");
-  pdf.setFontSize(DATA_BADGE_FONT_SIZE);
+  pdf.setFontSize(fontSize);
   pdf.setTextColor(...DATA_BADGE_TEXT_COLOR);
-  pdf.text(label, x, centerY + 2.6, { align: "center" });
+  pdf.text(label, x, centerY + fontSize * 0.35, { align: "center" });
 }
 
 function drawDeviceCards(
@@ -190,7 +192,15 @@ function drawDeviceCards(
     const inputs = device.ports.filter((port) => port.direction === "input");
     const outputs = device.ports.filter((port) => port.direction === "output");
     const portRows = Math.max(inputs.length, outputs.length);
-    const nodeHeight = Math.min(height, Math.max(42, 24 + portRows * 4.2));
+    const connectedOutputCount = dataWiring
+      ? outputs.filter((port) => getTechDocDataPortLabel(device, port.id)).length
+      : 0;
+    const requestedHeight = Math.max(
+      42,
+      24 + portRows * 4.2,
+      connectedOutputCount > 0 ? 24 + connectedOutputCount * (DATA_BADGE_HEIGHT + 1.5) : 0,
+    );
+    const nodeHeight = Math.min(height, requestedHeight);
     const nodeRatio = device.width / Math.max(device.height, 70 + portRows * 22);
     const nodeWidth = Math.min(maxCardWidth, Math.max(42, nodeHeight * nodeRatio));
     return { device, inputs, outputs, nodeHeight, nodeWidth, portRows };
@@ -202,6 +212,20 @@ function drawDeviceCards(
     const y = top + (height - nodeHeight) / 2;
     const isBackup = deviceIndex >= Math.ceil(cardMetrics.length / 2);
     const visibleRows = Math.min(Math.max(1, Math.floor((nodeHeight - 20) / 4.2)), portRows);
+    const connectedOutputs = dataWiring
+      ? outputs.flatMap((port, index) => {
+          const label = getTechDocDataPortLabel(device, port.id);
+          return label ? [{ port, index, label }] : [];
+        })
+      : [];
+    const connectionLabelTop = y + 12;
+    const connectionLabelBottom = y + nodeHeight - 5;
+    const connectionLabelStep = connectedOutputs.length > 0
+      ? (connectionLabelBottom - connectionLabelTop) / connectedOutputs.length
+      : 0;
+    const connectionBadgeHeight = connectedOutputs.length > 0
+      ? Math.min(DATA_BADGE_HEIGHT, Math.max(4.5, connectionLabelStep - 1))
+      : DATA_BADGE_HEIGHT;
 
     pdf.setFillColor(...NODE_BACKGROUND);
     pdf.setDrawColor(...NODE_BORDER);
@@ -241,16 +265,19 @@ function drawDeviceCards(
         drawFittedPortLabel(pdf, output.label, x + nodeWidth - 9, portY, Math.max(8, nodeWidth - 14), "right");
         if (dataWiring) {
           const connectionColor: [number, number, number] = isBackup ? [239, 68, 68] : [34, 197, 94];
-          const destinationLabel = getTechDocDataPortLabel(device, output.id);
-          if (!destinationLabel) continue;
-          const badgeWidth = getDataLabelBadgeWidth(pdf, destinationLabel);
+          const connectedOutput = connectedOutputs.find((candidate) => candidate.port.id === output.id);
+          if (!connectedOutput) continue;
+          const badgeIndex = connectedOutputs.indexOf(connectedOutput);
+          const destinationLabel = connectedOutput.label;
+          const badgeWidth = getDataLabelBadgeWidth(pdf, destinationLabel, connectionBadgeHeight);
           const destinationX = x + nodeWidth + connectionWidth / 2;
+          const destinationY = connectionLabelTop + connectionLabelStep * (badgeIndex + 0.5);
           pdf.setDrawColor(...connectionColor);
           pdf.setLineWidth(0.7);
-          pdf.line(x + nodeWidth - 2, portY - 1.3, destinationX - badgeWidth / 2 - 3, portY - 1.3);
+          pdf.line(x + nodeWidth - 2, portY - 1.3, destinationX - badgeWidth / 2 - 3, destinationY);
           pdf.setFillColor(...connectionColor);
-          pdf.triangle(destinationX - badgeWidth / 2 - 4, portY - 2.7, destinationX - badgeWidth / 2 - 4, portY + 0.1, destinationX - badgeWidth / 2 - 1, portY - 1.3, "F");
-          drawDataLabelBadge(pdf, destinationLabel, destinationX, portY - 1.3, connectionColor);
+          pdf.triangle(destinationX - badgeWidth / 2 - 4, destinationY - 1.4, destinationX - badgeWidth / 2 - 4, destinationY + 1.4, destinationX - badgeWidth / 2 - 1, destinationY, "F");
+          drawDataLabelBadge(pdf, destinationLabel, destinationX, destinationY, connectionColor, connectionBadgeHeight);
         }
       }
     }
