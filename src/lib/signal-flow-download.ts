@@ -14,6 +14,7 @@ const MONO_STYLES = `
 [data-export-mode="mono"] svg path:not([stroke="transparent"]) { stroke: ${MONO_INK} !important; }
 [data-export-mode="mono"] svg text { fill: ${MONO_INK} !important; }
 [data-export-mode="mono"] svg text[data-cable-label] { stroke: #ffffff !important; fill: ${MONO_INK} !important; }
+[data-export-mode="mono"] svg rect[data-cable-label-bg] { fill: #ffffff !important; stroke: ${MONO_INK} !important; }
 `;
 
 function toFileSlug(title: string): string {

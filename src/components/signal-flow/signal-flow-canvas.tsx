@@ -174,6 +174,11 @@ function offsetPoint(p: RoutePoint, towards: RoutePoint, offset: number): RouteP
 }
 
 const CABLE_LABEL_OFFSET = 30;
+const CABLE_LABEL_HEIGHT = 18;
+
+function getCableLabelWidth(label: string): number {
+  return Math.max(30, label.length * 6.6 + 12);
+}
 
 function cableLabelPositions(
   endpoints: { from: RouteEndpoint; to: RouteEndpoint },
@@ -749,19 +754,6 @@ export function SignalFlowCanvas({ data, onChange, exportRef, projectPicker, loa
               if (!path) return null;
               const color = getCableColor(conn.cableType);
               const isSelected = conn.id === selectedConnectionId;
-              const endpoints = resolveConnectionEndpoints(conn, data.devices);
-              const labelPositions = conn.label && endpoints ? cableLabelPositions(endpoints, conn.bends) : null;
-              const labelProps = {
-                fill: color,
-                fontSize: "11",
-                fontWeight: "600",
-                textAnchor: "middle" as const,
-                dominantBaseline: "middle" as const,
-                className: "select-none",
-                stroke: "#0a0a0a",
-                strokeWidth: 3.5,
-                paintOrder: "stroke" as const,
-              };
               return (
                 <g
                   key={conn.id}
@@ -778,16 +770,6 @@ export function SignalFlowCanvas({ data, onChange, exportRef, projectPicker, loa
                     strokeDasharray={conn.lineStyle === "dashed" ? "10 6" : undefined}
                     opacity={isSelected ? 1 : 0.8}
                   />
-                  {labelPositions && (
-                    <>
-                      <text data-cable-label x={labelPositions.start.x} y={labelPositions.start.y} {...labelProps}>
-                        {conn.label}
-                      </text>
-                      <text data-cable-label x={labelPositions.end.x} y={labelPositions.end.y} {...labelProps}>
-                        {conn.label}
-                      </text>
-                    </>
-                  )}
                   {isSelected &&
                     (conn.bends ?? []).map((bend, index) => (
                       <circle
@@ -908,6 +890,51 @@ export function SignalFlowCanvas({ data, onChange, exportRef, projectPicker, loa
               </div>
             );
           })}
+
+          <svg
+            className="pointer-events-none absolute inset-0 z-20 h-full w-full"
+            style={{ overflow: "visible" }}
+          >
+            {data.connections.map((conn) => {
+              const endpoints = resolveConnectionEndpoints(conn, data.devices);
+              const labelPositions = conn.label && endpoints ? cableLabelPositions(endpoints, conn.bends) : null;
+              if (!labelPositions || !conn.label) return null;
+              const labelWidth = getCableLabelWidth(conn.label);
+              const labelProps = {
+                fill: getCableColor(conn.cableType),
+                fontSize: "11",
+                fontWeight: "600",
+                textAnchor: "middle" as const,
+                dominantBaseline: "middle" as const,
+                className: "select-none",
+                stroke: "#0a0a0a",
+                strokeWidth: 2.5,
+                paintOrder: "stroke" as const,
+              };
+              return (
+                <g key={`label-${conn.id}`} data-cable-label>
+                  {[labelPositions.start, labelPositions.end].map((position, index) => (
+                    <g key={index}>
+                      <rect
+                        data-cable-label-bg
+                        x={position.x - labelWidth / 2}
+                        y={position.y - CABLE_LABEL_HEIGHT / 2}
+                        width={labelWidth}
+                        height={CABLE_LABEL_HEIGHT}
+                        rx={CABLE_LABEL_HEIGHT / 2}
+                        fill="#0a0a0a"
+                        stroke={getCableColor(conn.cableType)}
+                        strokeWidth="1"
+                      />
+                      <text data-cable-label x={position.x} y={position.y} {...labelProps}>
+                        {conn.label}
+                      </text>
+                    </g>
+                  ))}
+                </g>
+              );
+            })}
+          </svg>
 
           {/* Empty state */}
           {data.devices.length === 0 && (
