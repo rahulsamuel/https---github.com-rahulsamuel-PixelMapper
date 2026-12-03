@@ -8,7 +8,8 @@
 - Includes a **Technical Document** tab with on-screen preview and downloadable PDF rendering of device layouts and data wiring connections.
 - **Pixel Map workspace** has multiple tabs: LED Grid, Wiring Diagram, Raster Map, Deliverables, Equipment, Test Video, Technical Document, plus a **Rack Drawing** tool.
 - Admin dashboard has a **Users** tab with user list and per-user activity visibility.
-- Rack Drawing targets professional AV rack documentation; scope for current phase is rack appearance and equipment placement only (no cable connections, power wiring, or cable schedules).
+- Rack Drawing targets professional AV rack documentation; current phase scope is rack appearance and equipment placement only (no cable connections, power wiring, or cable schedules).
+- User cares strongly that rack equipment images render proportionally and look professional — stretched/scaled images inside rack units are unacceptable.
 
 ## Brand personality & voice
 
@@ -17,27 +18,26 @@
 ## Visual design & UX direction
 
 - Auth UX includes a "Please verify your email" screen for unverified users; unverified users are blocked from the main app.
-- Category system uses color coding: built-in and custom categories each have an assigned color.
-- Device cards visually inherit their category's color across all surfaces: device form preview, admin device cards, Signal Flow sidebar, and placed devices.
+- Category system uses color coding: built-in and custom categories each have an assigned color; device cards inherit their category's color across all surfaces.
 - Add Category dialog shows feedback when a selected color is already in use.
-- Device form distinguishes **Device Type** (technical kind) from **Display Category** (Signal Flow group) via purpose-labeled fields with descriptive helper text; device type names render in human-readable format.
-- Technical Document device cards display width-aware port labels (long labels scale down, short labels stay larger); connection badges separated from port names — larger size, bold black text on colored badge; circle for short labels, rounded pill for long labels. Applies to on-screen preview and PDF.
-- Admin Users tab shows total activity events and last-active columns; "View activity" opens a per-user timeline dialog merging visits, tool usage, project actions, and downloads chronologically with summary counts.
-- **Rack Drawing**: front and rear rack views shown side by side simultaneously as one professional documentation sheet, clearly labeled "Front" / "Rear". Equipment placed on one side appears as a faded ghost in the other view. Realistic rack appearance: mounting rails, rack screws, RU numbers, stronger equipment boundaries, clear bay separation for double-wide racks. Equipment cards keep names/models readable; larger equipment visually distinct from 1U; improved RU grid and drag-and-drop feedback including cannot-fit states.
+- Device form distinguishes **Device Type** (technical kind) from **Display Category** (Signal Flow group) via purpose-labeled fields with helper text.
+- Technical Document device cards display width-aware port labels (long labels scale down); connection badges are larger, bold black text on colored badge (circle for short labels, pill for long). Applies to on-screen preview and PDF.
+- Admin Users tab shows total activity events and last-active columns; "View activity" opens a per-user chronological timeline dialog with summary counts.
+- **Rack Drawing**: front and rear rack views side by side as one professional documentation sheet, labeled "Front" / "Rear". Realistic rack appearance: mounting rails, rack screws, RU numbers, clear bay separation for double-wide racks; improved RU grid and drag-and-drop feedback including cannot-fit states.
+- **Rack equipment image fitting (planned fix)**: equipment images must fit their rack-unit space without stretching/cropping, preserve real proportions, align to rack rails with consistent spacing, and remain readable for names/models; color-block style retained when Photos is off or image missing; same treatment in on-screen view and PNG export.
+- **Equipment selection + collapsible right properties panel (planned)**: click placed equipment to select (accent outline highlight, independent per front/rear/Bay A/Bay B); drag must not toggle the panel; panel shows equipment preview with name, model/description, type, RU size, power, side, bay, and current position, plus empty state when nothing selected; panel collapses with a visible reopen control; front/rear views stay visible while open; planned actions: rename and remove (with accidental-deletion protection), double-click rename retained; panel must update live after move/rename/remove/bay change.
 
 ## Decisions, constraints & rationale
 
 - Framework: Next.js. Backend/database: Supabase.
 - Email verification system is implemented in-app (signup email, resend, status check, redirect on unverified sign-in, return-to-app after confirmation).
 - No migrations or schema changes while the database service was unstable; a "database redundancy" plan was cancelled by the user.
-- Category colors must be unique across all categories (built-in and custom); enforced in UI only.
-- Device color is derived from its category color, not stored independently.
-- **Device Type** and **Category** are intentionally separate concepts, kept distinct via labels/descriptions rather than merged.
-- Technical Document has separate on-screen vs PDF rendering logic; both share the same label/badge behavior.
+- Category colors must be unique across all categories; enforced in UI only. Device color is derived from its category color.
+- **Device Type** and **Category** are intentionally separate concepts.
+- Technical Document has separate on-screen vs PDF rendering logic sharing the same label/badge behavior.
 - **Activity tracking**: dedicated activity log table with RLS (users write own events, admins read all); records page visits, Pixel Map tab opens, project actions, downloads; payloads size-limited.
-- **Rack Drawing (implemented)**: front/rear side-by-side as a shared sheet with shared rack sizing and bay data; Single/Double-wide selector — double-wide racks show Bay A and Bay B with independent equipment placement; switching to single is blocked while Bay B has equipment; height presets expanded to 28U/30U/32U plus custom height field; shrink warning dialog still protects equipment; rack width/height stored in project data; PNG export (color + B&W) renders front, rear, and both bays for double-wide with width/size in title block; older saved projects load as single-wide (backward compatible). Sidebar, equipment library, save flow unchanged; cables/power out of scope.
-- Fixed bug during implementation: rack body element id missing bay suffix caused silent drop failures onto rack bodies.
-- Typecheck, production build, and diagnostics all pass.
+- **Rack Drawing (implemented)**: front/rear side-by-side shared sheet with shared rack sizing/bay data; Single/Double-wide selector (Bay A / Bay B independent placement); switching to single blocked while Bay B has equipment; height presets 28U/30U/32U plus custom height; shrink warning dialog protects equipment; rack width/height stored in project data; PNG export (color + B&W) renders front, rear, and both bays with width/size in title block; older projects load as single-wide (backward compatible). Sidebar, equipment library, save flow unchanged; cables/power out of scope.
+- Properties-panel interactions (RU position change, side/bay switching, auto-reopen on click when collapsed, name placement on large equipment) are awaiting user confirmation before implementation.
 
 ## Open questions & assumptions
 
@@ -48,4 +48,5 @@
 - Whether Technical Document preview and PDF rendering should be unified into a shared layout component.
 - Whether activity tracking should capture finer-grained events (e.g., device/signal edits).
 - Audience, branding, and broader visual direction still undefined.
-- Rack Drawing: whether front/rear-only placement restrictions map cleanly onto double-wide bays (cable/power phase deferred); exact preset list behavior beyond added sizes.
+- Rack Drawing (pending answers): should the properties panel allow editing RU position/side/bay or only show details with rename/remove; should names always show beside images or beneath large images; should clicking equipment auto-reopen the collapsed panel.
+- Whether double-wide bay placement restrictions need refinement for front/rear (cable/power phase deferred).
