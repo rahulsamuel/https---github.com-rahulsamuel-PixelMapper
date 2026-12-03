@@ -9,7 +9,7 @@
 - **Pixel Map workspace** has multiple tabs: LED Grid, Wiring Diagram, Raster Map, Deliverables, Equipment, Test Video, Technical Document, plus a **Rack Drawing** tool.
 - Admin dashboard has a **Users** tab with user list and per-user activity visibility.
 - Rack Drawing targets professional AV rack documentation; current phase scope is rack appearance and equipment placement only (no cable connections, power wiring, or cable schedules).
-- User cares strongly that rack equipment images render proportionally and look professional — stretched/scaled images inside rack units are unacceptable.
+- Some rack equipment has IP addresses that should surface in the rack documentation UI.
 
 ## Brand personality & voice
 
@@ -23,9 +23,10 @@
 - Device form distinguishes **Device Type** (technical kind) from **Display Category** (Signal Flow group) via purpose-labeled fields with helper text.
 - Technical Document device cards display width-aware port labels (long labels scale down); connection badges are larger, bold black text on colored badge (circle for short labels, pill for long). Applies to on-screen preview and PDF.
 - Admin Users tab shows total activity events and last-active columns; "View activity" opens a per-user chronological timeline dialog with summary counts.
-- **Rack Drawing**: front and rear rack views side by side as one professional documentation sheet, labeled "Front" / "Rear". Realistic rack appearance: mounting rails, rack screws, RU numbers, clear bay separation for double-wide racks; improved RU grid and drag-and-drop feedback including cannot-fit states.
-- **Rack equipment image fitting (planned fix)**: equipment images must fit their rack-unit space without stretching/cropping, preserve real proportions, align to rack rails with consistent spacing, and remain readable for names/models; color-block style retained when Photos is off or image missing; same treatment in on-screen view and PNG export.
-- **Equipment selection + collapsible right properties panel (planned)**: click placed equipment to select (accent outline highlight, independent per front/rear/Bay A/Bay B); drag must not toggle the panel; panel shows equipment preview with name, model/description, type, RU size, power, side, bay, and current position, plus empty state when nothing selected; panel collapses with a visible reopen control; front/rear views stay visible while open; planned actions: rename and remove (with accidental-deletion protection), double-click rename retained; panel must update live after move/rename/remove/bay change.
+- **Rack Drawing**: front and rear rack views side by side as one professional documentation sheet, labeled "Front" / "Rear". Realistic rack appearance: mounting rails, rack screws, RU numbers, clear bay separation; improved RU grid and drag-and-drop feedback including cannot-fit states.
+- **Rack equipment image fitting (planned fix)**: images must fit rack-unit space without stretching/cropping, preserve real proportions, align to rails with consistent spacing; larger equipment visually larger than 1U; color-block style retained when Photos off or image missing; same treatment on-screen and in PNG export.
+- **Hover-only equipment labels (confirmed decision)**: names/models hidden by default, shown only in a clean overlay on mouse hover over the equipment; works across front/rear and both bays; hover must not interfere with dragging; properties panel serves as the non-hover place to read details.
+- **Equipment selection + collapsible right properties panel (confirmed decisions)**: click selects equipment (accent outline, independent per front/rear/Bay A/Bay B); clicking equipment auto-opens/reopens the panel for that item; panel actions are **rename and remove only** (no RU/side/bay editing from panel); remove has a confirmation step and clears selection; double-click rename retained; panel shows preview, name, model/description, type, RU size, power, side, bay, position, and **IP address when present**; empty state when nothing selected; visible collapse button and reopen control; front/rear views stay visible while open; panel updates live after move/rename/remove/bay change.
 
 ## Decisions, constraints & rationale
 
@@ -36,8 +37,9 @@
 - **Device Type** and **Category** are intentionally separate concepts.
 - Technical Document has separate on-screen vs PDF rendering logic sharing the same label/badge behavior.
 - **Activity tracking**: dedicated activity log table with RLS (users write own events, admins read all); records page visits, Pixel Map tab opens, project actions, downloads; payloads size-limited.
-- **Rack Drawing (implemented)**: front/rear side-by-side shared sheet with shared rack sizing/bay data; Single/Double-wide selector (Bay A / Bay B independent placement); switching to single blocked while Bay B has equipment; height presets 28U/30U/32U plus custom height; shrink warning dialog protects equipment; rack width/height stored in project data; PNG export (color + B&W) renders front, rear, and both bays with width/size in title block; older projects load as single-wide (backward compatible). Sidebar, equipment library, save flow unchanged; cables/power out of scope.
-- Properties-panel interactions (RU position change, side/bay switching, auto-reopen on click when collapsed, name placement on large equipment) are awaiting user confirmation before implementation.
+- **Rack Drawing (implemented)**: front/rear side-by-side shared sheet with shared rack sizing/bay data; Single/Double-wide selector (Bay A / Bay B independent placement); switching to single blocked while Bay B has equipment; height presets 28U/30U/32U plus custom height; shrink warning dialog protects equipment; rack width/height stored in project data; PNG export (color + B&W) renders front, rear, and both bays with width/size in title block; older projects load as single-wide (backward compatible). Cables/power out of scope.
+- **Properties panel scope decided**: rename/remove only; user declined editing RU position/side/bay from the panel; IP address added to displayed details.
+- IP address must persist through save/reopen and export wherever equipment info is maintained.
 
 ## Open questions & assumptions
 
@@ -47,6 +49,6 @@
 - Whether existing device records with independently-stored colors need migration to match category color.
 - Whether Technical Document preview and PDF rendering should be unified into a shared layout component.
 - Whether activity tracking should capture finer-grained events (e.g., device/signal edits).
+- **IP address storage scope (asked, unresolved)**: shared per equipment library entry vs. per placed equipment item; per-placement likely more flexible (multiple identical units may have different IPs).
 - Audience, branding, and broader visual direction still undefined.
-- Rack Drawing (pending answers): should the properties panel allow editing RU position/side/bay or only show details with rename/remove; should names always show beside images or beneath large images; should clicking equipment auto-reopen the collapsed panel.
 - Whether double-wide bay placement restrictions need refinement for front/rear (cable/power phase deferred).
