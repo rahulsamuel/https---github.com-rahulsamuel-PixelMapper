@@ -23,7 +23,7 @@
 - Device form distinguishes **Device Type** (technical kind) from **Display Category** (Signal Flow group) via purpose-labeled fields with descriptive helper text; device type names render in human-readable format.
 - Technical Document device cards display width-aware port labels (long labels scale down, short labels stay larger); connection badges separated from port names — larger size, bold black text on colored badge; circle for short labels, rounded pill for long labels. Applies to on-screen preview and PDF.
 - Admin Users tab shows total activity events and last-active columns; "View activity" opens a per-user timeline dialog merging visits, tool usage, project actions, and downloads chronologically with summary counts.
-- **Rack Drawing** (user-directed): front and rear rack views shown side by side simultaneously as one professional documentation sheet, clearly labeled "Front" / "Rear". Realistic rack appearance: mounting rails, rack screws, RU numbers, stronger equipment boundaries, better spacing, clear bay separation for double-wide racks. Equipment cards keep names/models readable; larger equipment visually distinct from 1U. Improved RU grid, empty/occupied/unavailable position clarity, drag-and-drop feedback including cannot-fit states.
+- **Rack Drawing**: front and rear rack views shown side by side simultaneously as one professional documentation sheet, clearly labeled "Front" / "Rear". Equipment placed on one side appears as a faded ghost in the other view. Realistic rack appearance: mounting rails, rack screws, RU numbers, stronger equipment boundaries, clear bay separation for double-wide racks. Equipment cards keep names/models readable; larger equipment visually distinct from 1U; improved RU grid and drag-and-drop feedback including cannot-fit states.
 
 ## Decisions, constraints & rationale
 
@@ -35,7 +35,8 @@
 - **Device Type** and **Category** are intentionally separate concepts, kept distinct via labels/descriptions rather than merged.
 - Technical Document has separate on-screen vs PDF rendering logic; both share the same label/badge behavior.
 - **Activity tracking**: dedicated activity log table with RLS (users write own events, admins read all); records page visits, Pixel Map tab opens, project actions, downloads; payloads size-limited.
-- **Rack Drawing decisions (user-directed)**: rack height presets expanded to include 28U, 30U, 32U plus existing options; custom height field retained for any RU count; double-wide rack option added showing two bays side by side with independent equipment placement per bay; rack width/height displayed in rack title area and saved with the project. Scope explicitly limited to rack appearance and placement — no cables/power in this phase. Existing features preserved: multiple racks per project, project save/load, equipment library, custom equipment, image/block display options, rack downloads.
+- **Rack Drawing (implemented)**: front/rear side-by-side as a shared sheet with shared rack sizing and bay data; Single/Double-wide selector — double-wide racks show Bay A and Bay B with independent equipment placement; switching to single is blocked while Bay B has equipment; height presets expanded to 28U/30U/32U plus custom height field; shrink warning dialog still protects equipment; rack width/height stored in project data; PNG export (color + B&W) renders front, rear, and both bays for double-wide with width/size in title block; older saved projects load as single-wide (backward compatible). Sidebar, equipment library, save flow unchanged; cables/power out of scope.
+- Fixed bug during implementation: rack body element id missing bay suffix caused silent drop failures onto rack bodies.
 - Typecheck, production build, and diagnostics all pass.
 
 ## Open questions & assumptions
@@ -47,4 +48,4 @@
 - Whether Technical Document preview and PDF rendering should be unified into a shared layout component.
 - Whether activity tracking should capture finer-grained events (e.g., device/signal edits).
 - Audience, branding, and broader visual direction still undefined.
-- **Rack Drawing (unresolved from planning)**: how equipment is assigned in double-wide racks (left vs right bay assignment with visual separation was proposed, pending user confirmation); exact preset list behavior beyond added sizes; whether placement restrictions (front-only/rear-only) map cleanly onto double-wide bays.
+- Rack Drawing: whether front/rear-only placement restrictions map cleanly onto double-wide bays (cable/power phase deferred); exact preset list behavior beyond added sizes.
