@@ -196,7 +196,7 @@ function EquipmentForm({
   const selectedRu = Number(watch('ru')) || 1;
   const selectedMountableAt = watch('mountableAt');
   const selectedIsActive = watch('isActive');
-  const imageAspectRatio = Math.max(2.7, 10.8 / selectedRu);
+  const imageAspectRatio = Math.max(2.7, 8.1 / selectedRu);
 
   const [frontImageUrl, setFrontImageUrl] = useState<string | null>(editTarget?.frontImageUrl ?? null);
   const [rearImageUrl, setRearImageUrl] = useState<string | null>(editTarget?.rearImageUrl ?? null);

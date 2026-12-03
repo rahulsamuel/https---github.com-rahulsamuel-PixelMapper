@@ -4,8 +4,8 @@ import { showFeedbackPrompt } from '@/components/feedback/feedback-prompt';
 const RU_H = 32;
 const RU_NUM_W = 24;
 const RAIL_W = 28;
-const EQUIP_W = 172;
-const RACK_INNER_W = RU_NUM_W + RAIL_W + EQUIP_W + RAIL_W; // 252
+const EQUIP_W = 260;
+const RACK_INNER_W = RU_NUM_W + RAIL_W + EQUIP_W + RAIL_W; // 340
 const CAP_H = 20;
 const BOTTOM_CAP_H = 12;
 
