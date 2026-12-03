@@ -25,6 +25,7 @@ export interface RackItem {
   side: RackSide;     // Which physical side of the rack this is mounted on
   bay?: RackBay;       // Left or right bay in a double-wide rack
   customName?: string; // User-defined label (overrides equipment.name for display)
+  ipAddress?: string;  // Per-placement IP address (identical units can differ)
 }
 
 export const EQUIPMENT_TYPE_COLORS: Record<EquipmentType, string> = {

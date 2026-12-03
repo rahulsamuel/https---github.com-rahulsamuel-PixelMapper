@@ -279,9 +279,14 @@ async function drawRack(ctx: CanvasRenderingContext2D, x: number, y: number, sid
     const cachedImg = sideImageUrl ? imageCache.get(sideImageUrl) : null;
     const itemColor = mode === 'mono' ? '#e5e7eb' : item.equipment.color;
     if (cachedImg) {
+      const imgW = cachedImg.naturalWidth || EQUIP_W;
+      const imgH = cachedImg.naturalHeight || ih;
+      const fit = Math.min(EQUIP_W / imgW, ih / imgH);
+      const drawW = imgW * fit;
+      const drawH = imgH * fit;
       ctx.save();
       if (mode === 'mono') ctx.filter = 'grayscale(1)';
-      ctx.drawImage(cachedImg, equipX, iy, EQUIP_W, ih);
+      ctx.drawImage(cachedImg, equipX + (EQUIP_W - drawW) / 2, iy + (ih - drawH) / 2, drawW, drawH);
       ctx.restore();
       const overlay = ctx.createLinearGradient(equipX, iy, equipX + EQUIP_W, iy);
       overlay.addColorStop(0, 'rgba(0,0,0,0.55)');
@@ -318,21 +323,34 @@ async function drawRack(ctx: CanvasRenderingContext2D, x: number, y: number, sid
     ctx.textAlign = 'right';
     ctx.fillText(`${item.equipment.ru}U`, equipX + EQUIP_W - 5, iy + 12);
 
-    // Name text (custom name takes precedence)
+    // Name text (always rendered in exports, unlike the hover-only screen view)
     const displayName = item.customName ?? item.equipment.name;
+    const ipText = item.ipAddress ? item.ipAddress : null;
+    const canShowIp = !!ipText && item.equipment.ru >= 2;
+    const textMaxW2 = EQUIP_W - 44;
+    ctx.textAlign = 'left';
     ctx.fillStyle = mode === 'mono' ? '#111827' : '#ffffff';
     ctx.font = 'bold 10px ui-monospace, monospace';
-    ctx.textAlign = 'left';
-    const nameY = ih > RU_H ? iy + RU_H / 2 - 2 : iy + RU_H / 2 + 3;
-    ctx.fillText(clipText(ctx, displayName, textMaxW), equipX + 20, nameY);
+    const nameY = item.equipment.ru >= 2 ? iy + RU_H / 2 - 2 : iy + RU_H / 2 + 3;
+    ctx.fillText(clipText(ctx, displayName, textMaxW2), equipX + 20, nameY);
 
-    // Model / original name below (only if 2U+ and name was customized)
-    if (item.equipment.ru >= 2) {
+    if (canShowIp && ipText) {
+      // IP address line: small badge under the name
+      ctx.font = 'bold 8px ui-monospace, monospace';
+      const ipLabel = clipText(ctx, ipText, textMaxW2);
+      const ipW = ctx.measureText(ipLabel).width;
+      ctx.fillStyle = mode === 'mono' ? 'rgba(17,24,39,0.9)' : 'rgba(0,0,0,0.55)';
+      ctx.fillRect(equipX + 20, nameY + 4, ipW + 8, 12);
+      ctx.fillStyle = mode === 'mono' ? '#ffffff' : '#a5f3fc';
+      ctx.textAlign = 'left';
+      ctx.fillText(ipLabel, equipX + 24, nameY + 13);
+    } else if (item.equipment.ru >= 2) {
+      // Model / original name below (only if 2U+ and no IP shown)
       const subLabel = item.customName ? item.equipment.name : item.equipment.model;
       if (subLabel) {
         ctx.fillStyle = mode === 'mono' ? '#4b5563' : 'rgba(255,255,255,0.4)';
         ctx.font = '9px ui-monospace, monospace';
-        ctx.fillText(clipText(ctx, subLabel, textMaxW), equipX + 20, iy + RU_H / 2 + 11);
+        ctx.fillText(clipText(ctx, subLabel, textMaxW2), equipX + 20, iy + RU_H / 2 + 11);
       }
     }
   });

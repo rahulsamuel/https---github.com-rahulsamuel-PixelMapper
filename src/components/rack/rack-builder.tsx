@@ -5,6 +5,7 @@ import { DndProvider } from 'react-dnd';
 import { HTML5Backend } from 'react-dnd-html5-backend';
 import { Rack } from './rack';
 import { EquipmentSidebar } from './equipment-sidebar';
+import { EquipmentPropertiesPanel } from './equipment-properties-panel';
 import type { EquipmentItem, RackBay, RackItem, RackSide, RackWidth } from '@/lib/rack-data';
 import { defaultEquipmentLibrary } from '@/lib/rack-data';
 import { Button } from '@/components/ui/button';
@@ -66,6 +67,7 @@ function parseRackSettings(raw: unknown): RackSettings | null {
     items: (r.items as RackItem[]).map(item => ({
       ...item,
       bay: item.bay === 1 ? 1 : 0,
+      ipAddress: typeof item.ipAddress === 'string' && item.ipAddress.trim() ? item.ipAddress.trim() : undefined,
     })),
   }));
   return { racks, nextRackId };
@@ -100,6 +102,8 @@ export function RackBuilder() {
   const [mismatchOpen, setMismatchOpen] = useState(false);
   const [pendingSwitch, setPendingSwitch] = useState<{ projectId: string | null } | null>(null);
   const requestedProjectRef = useRef<string | null>(null);
+  const [selectedItem, setSelectedItem] = useState<{ rackId: number; instanceId: string } | null>(null);
+  const [panelCollapsed, setPanelCollapsed] = useState(false);
 
   const currentSnapshot = JSON.stringify({ racks, nextRackId });
   const hasUnsavedChanges = activeProjectId !== null && savedSnapshot !== currentSnapshot;
@@ -214,6 +218,7 @@ export function RackBuilder() {
 
   const clearAllRacks = () => {
     setRacks(prev => prev.map(r => ({ ...r, items: [] })));
+    setSelectedItem(null);
   };
 
   const renameItem = (rackId: number, instanceId: string, name: string) => {
@@ -274,6 +279,28 @@ export function RackBuilder() {
     setRacks(prev => prev.map(rack =>
       rack.id !== rackId ? rack : { ...rack, items: rack.items.filter(i => i.instanceId !== instanceId) }
     ));
+    setSelectedItem(sel => (sel && sel.rackId === rackId && sel.instanceId === instanceId ? null : sel));
+  };
+
+  const updateItemIp = (rackId: number, instanceId: string, ip: string) => {
+    setRacks(prev => prev.map(rack =>
+      rack.id !== rackId ? rack : {
+        ...rack,
+        items: rack.items.map(item =>
+          item.instanceId !== instanceId ? item : { ...item, ipAddress: ip || undefined }
+        ),
+      }
+    ));
+  };
+
+  const handleSelectItem = (rackId: number, instanceId: string) => {
+    setSelectedItem({ rackId, instanceId });
+    setPanelCollapsed(false);
+  };
+
+  const deleteRackWithSelection = (rackId: number) => {
+    deleteRack(rackId);
+    setSelectedItem(sel => (sel && sel.rackId === rackId ? null : sel));
   };
 
   const downloadAll = (mode: RackExportMode = 'color') => {
@@ -281,6 +308,12 @@ export function RackBuilder() {
   };
 
   const totalItems = racks.reduce((sum, r) => sum + r.items.length, 0);
+
+  const selectedRack = selectedItem ? racks.find(r => r.id === selectedItem.rackId) ?? null : null;
+  const selectedRackItem = selectedRack && selectedItem
+    ? selectedRack.items.find(i => i.instanceId === selectedItem.instanceId) ?? null
+    : null;
+  const selectedRackId = selectedRackItem ? selectedItem?.rackId ?? null : null;
 
   return (
     <DndProvider backend={HTML5Backend}>
@@ -484,11 +517,13 @@ export function RackBuilder() {
                                 onDrop={handleDrop}
                                 onMove={moveItem}
                                 onRemove={removeItem}
-                                onDelete={deleteRack}
+                                onDelete={deleteRackWithSelection}
                                 onRename={renameRack}
                                 onResize={resizeRack}
                                 onWidthChange={setRackWidth}
                                 onRenameItem={renameItem}
+                                selectedInstanceId={selectedItem?.rackId === rack.id ? selectedItem.instanceId : undefined}
+                                onSelectItem={handleSelectItem}
                                 showImages={showImages}
                               />
                             ))}
@@ -511,11 +546,13 @@ export function RackBuilder() {
                                 onDrop={handleDrop}
                                 onMove={moveItem}
                                 onRemove={removeItem}
-                                onDelete={deleteRack}
+                                onDelete={deleteRackWithSelection}
                                 onRename={renameRack}
                                 onResize={resizeRack}
                                 onWidthChange={setRackWidth}
                                 onRenameItem={renameItem}
+                                selectedInstanceId={selectedItem?.rackId === rack.id ? selectedItem.instanceId : undefined}
+                                onSelectItem={handleSelectItem}
                                 showImages={showImages}
                               />
                             ))}
@@ -529,6 +566,17 @@ export function RackBuilder() {
             )}
           </div>
         </div>
+
+        <EquipmentPropertiesPanel
+          rackId={selectedRackId}
+          item={selectedRackItem}
+          activeSide={activeSide}
+          collapsed={panelCollapsed}
+          onToggleCollapsed={() => setPanelCollapsed(c => !c)}
+          onRename={renameItem}
+          onIpChange={updateItemIp}
+          onRemove={removeItem}
+        />
       </div>
     </DndProvider>
   );

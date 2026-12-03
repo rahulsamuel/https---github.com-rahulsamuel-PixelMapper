@@ -94,17 +94,21 @@ function EquipmentBlock({
   item,
   activeSide,
   showImages,
+  selected,
   onRemove,
   onMove,
   onRenameItem,
+  onSelect,
 }: {
   rackId: number;
   item: RackItem;
   activeSide: RackSide;
   showImages: boolean;
+  selected: boolean;
   onRemove: (rackId: number, instanceId: string) => void;
   onMove: (rackId: number, item: RackItem, newRu: number, bay?: RackBay) => void;
   onRenameItem: (rackId: number, instanceId: string, name: string) => void;
+  onSelect: (rackId: number, instanceId: string) => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -122,6 +126,11 @@ function EquipmentBlock({
     canDrag: () => !isEditing,
     collect: monitor => ({ isDragging: !!monitor.isDragging() }),
   }), [item, rackId, isEditing]);
+
+  const handleSelect = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!isEditing) onSelect(rackId, item.instanceId);
+  };
 
   const [, drop] = useDrop(() => ({
     accept: 'rack-item',
@@ -181,6 +190,7 @@ function EquipmentBlock({
       ref={ref}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
+      onClick={handleSelect}
       onDoubleClick={startEditing}
       style={{
         height: item.equipment.ru * RU_HEIGHT,
@@ -188,9 +198,12 @@ function EquipmentBlock({
         left: 0, right: 0, top: 0,
         opacity: isDragging ? 0.3 : 1,
         cursor: isEditing ? 'text' : 'grab',
-        border: isEditing
-          ? `1px solid ${cfg.indicatorColor}80`
-          : '1px solid rgba(0,0,0,0.35)',
+        border: selected
+          ? `2px solid #818cf8`
+          : isEditing
+            ? `1px solid ${cfg.indicatorColor}80`
+            : '1px solid rgba(0,0,0,0.35)',
+        boxShadow: selected ? '0 0 0 2px rgba(129,140,248,0.35)' : undefined,
         borderRadius: 2,
         overflow: 'hidden',
       }}
@@ -207,23 +220,33 @@ function EquipmentBlock({
         }}
       >
         {sideImage && (
-          <>
+          <div
+            className="absolute flex items-center justify-center"
+            style={{
+              zIndex: 0,
+              left: 6,
+              right: 6,
+              top: 3,
+              bottom: 3,
+              background: `linear-gradient(135deg, ${item.equipment.color}66 0%, ${item.equipment.color}22 100%)`,
+              borderRadius: 2,
+            }}
+          >
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={sideImage}
               alt={displayName}
-              className="absolute inset-0 w-full h-full object-contain"
-              style={{ zIndex: 0 }}
+              className="max-w-full max-h-full"
+              style={{ objectFit: 'contain' as const, width: '100%', height: '100%' }}
               draggable={false}
             />
             <div
               className="absolute inset-0"
               style={{
-                zIndex: 0,
-                background: 'linear-gradient(90deg, rgba(0,0,0,0.55) 0%, rgba(0,0,0,0.25) 40%, rgba(0,0,0,0.1) 100%)',
+                background: 'linear-gradient(90deg, rgba(0,0,0,0.45) 0%, rgba(0,0,0,0.15) 40%, rgba(0,0,0,0.05) 100%)',
               }}
             />
-          </>
+          </div>
         )}
         <div className="flex flex-col gap-1 flex-shrink-0 relative" style={{ zIndex: 1 }}>
           <div
@@ -250,7 +273,12 @@ function EquipmentBlock({
               style={{ fontSize: 11 }}
             />
           ) : (
-            <>
+            <div
+              className={cn(
+                'transition-opacity',
+                hovered || isEditing || selected ? 'opacity-100' : 'opacity-0',
+              )}
+            >
               <p className="font-bold text-white text-xs leading-tight truncate drop-shadow">
                 {displayName}
                 {isCustom && (
@@ -267,7 +295,7 @@ function EquipmentBlock({
                   {item.equipment.name}
                 </p>
               )}
-            </>
+            </div>
           )}
         </div>
 
@@ -308,9 +336,11 @@ function RackSlot({
   rackId,
   activeSide,
   showImages,
+  selectedInstanceId,
   onRemove,
   onMove,
   onRenameItem,
+  onSelect,
 }: {
   ruNum: number;
   isOccupied: boolean;
@@ -319,9 +349,11 @@ function RackSlot({
   rackId: number;
   activeSide: RackSide;
   showImages: boolean;
+  selectedInstanceId?: string;
   onRemove: (rackId: number, instanceId: string) => void;
   onMove: (rackId: number, item: RackItem, newRu: number, bay?: RackBay) => void;
   onRenameItem: (rackId: number, instanceId: string, name: string) => void;
+  onSelect: (rackId: number, instanceId: string) => void;
 }) {
   const [{ isOver, canDrop }, drop] = useDrop(() => ({
     accept: 'equipment',
@@ -353,9 +385,11 @@ function RackSlot({
             item={item}
             activeSide={activeSide}
             showImages={showImages}
+            selected={selectedInstanceId === item.instanceId}
             onRemove={onRemove}
             onMove={onMove}
             onRenameItem={onRenameItem}
+            onSelect={onSelect}
           />
         </div>
       )}
@@ -381,6 +415,8 @@ export function Rack({
   onResize,
   onWidthChange,
   onRenameItem,
+  selectedInstanceId,
+  onSelectItem,
 }: {
   id: number;
   name: string;
@@ -399,6 +435,8 @@ export function Rack({
   onResize: (rackId: number, ru: number, force?: boolean) => void;
   onWidthChange: (rackId: number, width: RackWidth) => void;
   onRenameItem: (rackId: number, instanceId: string, name: string) => void;
+  selectedInstanceId?: string;
+  onSelectItem: (rackId: number, instanceId: string) => void;
 }) {
   const [editingName, setEditingName] = useState(false);
   const [nameValue, setNameValue] = useState(name);
@@ -737,9 +775,11 @@ export function Rack({
                   rackId={id}
                   activeSide={activeSide}
                   showImages={showImages}
+                  selectedInstanceId={selectedInstanceId}
                   onRemove={onRemove}
                   onMove={onMove}
                   onRenameItem={onRenameItem}
+                  onSelect={onSelectItem}
                 />
               );
             })}
