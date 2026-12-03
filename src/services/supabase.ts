@@ -226,11 +226,24 @@ export async function deleteLedProduct(id: string, accessToken: string) {
 export type RackEquipmentType = 'processor' | 'power' | 'network' | 'utility' | 'media' | 'other';
 export type MountableAt = 'front' | 'rear' | 'both';
 
+export interface RackEquipmentCategory {
+  id: string;
+  name: string;
+  slug: string;
+  color: string;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface RackEquipmentData {
   name: string;
   model: string | null;
   ru: number;
   type: RackEquipmentType;
+  categoryId: string | null;
+  categoryName: string | null;
+  categoryColor: string | null;
   color: string;
   wattage: number | null;
   mountableAt: MountableAt;
@@ -246,13 +259,18 @@ export interface RackEquipment extends RackEquipmentData {
 }
 
 function mapRackEquipmentRow(row: Record<string, unknown>): RackEquipment {
+  const category = row.category as Record<string, unknown> | null | undefined;
+  const categoryColor = (category?.color as string | null | undefined) ?? null;
   return {
     id: row.id as string,
     name: row.name as string,
     model: row.model as string | null,
     ru: row.ru as number,
     type: row.type as RackEquipmentType,
-    color: row.color as string,
+    categoryId: (row.category_id as string | null | undefined) ?? null,
+    categoryName: (category?.name as string | null | undefined) ?? null,
+    categoryColor,
+    color: categoryColor ?? row.color as string,
     wattage: row.wattage as number | null,
     mountableAt: row.mountable_at as MountableAt,
     isActive: row.is_active as boolean,
@@ -266,11 +284,38 @@ function mapRackEquipmentRow(row: Record<string, unknown>): RackEquipment {
 export async function getRackEquipmentLibrary(includeInactive = false) {
   try {
     const supabase = getSupabaseServerClient();
-    let query = supabase.from('rack_equipment_library').select('*').order('type').order('name');
+    let query = supabase
+      .from('rack_equipment_library')
+      .select('*, category:rack_equipment_categories(id, name, slug, color, is_active)')
+      .order('name');
     if (!includeInactive) query = query.eq('is_active', true);
     const { data, error } = await query;
     if (error) return { data: [], error: error.message };
     return { data: (data as Record<string, unknown>[]).map(mapRackEquipmentRow), error: null };
+  } catch (e) {
+    return { data: [], error: e instanceof Error ? e.message : 'Unknown error' };
+  }
+}
+
+export async function getRackEquipmentCategories(includeInactive = false) {
+  try {
+    const supabase = getSupabaseServerClient();
+    let query = supabase.from('rack_equipment_categories').select('*').order('name');
+    if (!includeInactive) query = query.eq('is_active', true);
+    const { data, error } = await query;
+    if (error) return { data: [], error: error.message };
+    return {
+      data: (data as Record<string, unknown>[]).map(row => ({
+        id: row.id as string,
+        name: row.name as string,
+        slug: row.slug as string,
+        color: row.color as string,
+        isActive: row.is_active as boolean,
+        createdAt: row.created_at as string,
+        updatedAt: row.updated_at as string,
+      })),
+      error: null,
+    };
   } catch (e) {
     return { data: [], error: e instanceof Error ? e.message : 'Unknown error' };
   }

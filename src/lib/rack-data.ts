@@ -12,6 +12,8 @@ export interface EquipmentItem {
   ru: number;
   type: EquipmentType;
   color: string;
+  categoryId?: string | null;
+  categoryName?: string | null;
   wattage?: number | null;
   mountableAt?: MountableAt;
   frontImageUrl?: string | null;

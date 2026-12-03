@@ -7,14 +7,12 @@ import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
-import type { EquipmentItem, EquipmentType, RackSide } from '@/lib/rack-data';
-import { EQUIPMENT_TYPE_LABELS, EQUIPMENT_TYPE_COLORS } from '@/lib/rack-data';
+import type { EquipmentItem, RackSide } from '@/lib/rack-data';
+import { EQUIPMENT_TYPE_LABELS } from '@/lib/rack-data';
 import { supabase } from '@/lib/supabase/client';
 import { Search, GripVertical, Plus } from 'lucide-react';
 import { useState, useMemo, type ReactNode } from 'react';
 import { cn } from '@/lib/utils';
-
-const TYPE_ORDER: EquipmentType[] = ['processor', 'media', 'network', 'power', 'utility', 'other'];
 
 function mountLabel(mountableAt: string | undefined, side: RackSide): string {
   if (!mountableAt || mountableAt === 'both') return '';
@@ -82,37 +80,50 @@ function DraggableEquipment({ item, activeSide, showImages = true }: { item: Equ
   );
 }
 
-function AddEquipmentDialog({ open, onOpenChange, onAdded }: {
+interface SidebarCategory {
+  id: string;
+  name: string;
+  slug: string;
+  color: string;
+}
+
+function AddEquipmentDialog({ open, onOpenChange, onAdded, categories }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onAdded: () => void;
+  categories: SidebarCategory[];
 }) {
   const [name, setName] = useState('');
   const [model, setModel] = useState('');
   const [ru, setRu] = useState('1');
-  const [type, setType] = useState<EquipmentType>('other');
-  const [color, setColor] = useState(EQUIPMENT_TYPE_COLORS.other);
+  const [categoryId, setCategoryId] = useState(categories[0]?.id ?? '');
   const [wattage, setWattage] = useState('0');
   const [mountableAt, setMountableAt] = useState<'front' | 'rear' | 'both'>('both');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const reset = () => {
-    setName(''); setModel(''); setRu('1'); setType('other');
-    setColor(EQUIPMENT_TYPE_COLORS.other); setWattage('0'); setMountableAt('both');
+    setName(''); setModel(''); setRu('1'); setCategoryId(categories[0]?.id ?? '');
+    setWattage('0'); setMountableAt('both');
     setError(null);
   };
 
   const handleSubmit = async () => {
     if (!name.trim()) { setError('Name is required'); return; }
+    const category = categories.find(candidate => candidate.id === categoryId);
+    if (!category) { setError('Select an equipment category'); return; }
+    const legacyType = ['processor', 'power', 'network', 'utility', 'media', 'other'].includes(category.slug)
+      ? category.slug
+      : 'other';
     setLoading(true); setError(null);
     try {
       const { error: err } = await supabase.from('rack_equipment_library').insert({
         name: name.trim(),
         model: model.trim() || null,
         ru: Math.max(1, Math.min(42, parseInt(ru) || 1)),
-        type,
-        color,
+        type: legacyType,
+        category_id: category.id,
+        color: category.color,
         wattage: parseInt(wattage) || 0,
         mountable_at: mountableAt,
         is_active: true,
@@ -146,24 +157,17 @@ function AddEquipmentDialog({ open, onOpenChange, onAdded }: {
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label className="text-xs">Type</Label>
-              <Select value={type} onValueChange={v => { setType(v as EquipmentType); setColor(EQUIPMENT_TYPE_COLORS[v as EquipmentType]); }}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
+              <Label className="text-xs">Equipment Category</Label>
+              <Select value={categoryId} onValueChange={setCategoryId}>
+                <SelectTrigger><SelectValue placeholder="Select a category" /></SelectTrigger>
                 <SelectContent>
-                  {TYPE_ORDER.map(t => <SelectItem key={t} value={t}>{EQUIPMENT_TYPE_LABELS[t]}</SelectItem>)}
+                  {categories.map(category => <SelectItem key={category.id} value={category.id}>{category.name}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>
             <div className="space-y-1.5">
               <Label className="text-xs">Rack Units (U)</Label>
               <Input type="number" min={1} max={42} value={ru} onChange={e => setRu(e.target.value)} />
-            </div>
-            <div className="space-y-1.5">
-              <Label className="text-xs">Color</Label>
-              <div className="flex gap-2">
-                <input type="color" value={color} onChange={e => setColor(e.target.value)} className="w-10 h-9 rounded border border-input cursor-pointer p-0.5" />
-                <Input value={color} onChange={e => setColor(e.target.value)} className="flex-1" />
-              </div>
             </div>
             <div className="space-y-1.5">
               <Label className="text-xs">Wattage (W)</Label>
@@ -205,8 +209,24 @@ export function EquipmentSidebar({
   projectPicker?: ReactNode;
 }) {
   const [search, setSearch] = useState('');
-  const [activeType, setActiveType] = useState<EquipmentType | 'all'>('all');
+  const [activeCategory, setActiveCategory] = useState<string>('all');
   const [addOpen, setAddOpen] = useState(false);
+
+  const categories = useMemo(() => {
+    const categoryMap = new Map<string, SidebarCategory>();
+    for (const item of equipment) {
+      const id = item.categoryId ?? item.type;
+      if (!categoryMap.has(id)) {
+        categoryMap.set(id, {
+          id,
+          name: item.categoryName ?? EQUIPMENT_TYPE_LABELS[item.type],
+          slug: item.type,
+          color: item.color,
+        });
+      }
+    }
+    return [...categoryMap.values()].sort((a, b) => a.name.localeCompare(b.name));
+  }, [equipment]);
 
   const filtered = useMemo(() => {
     return equipment.filter(item => {
@@ -214,24 +234,20 @@ export function EquipmentSidebar({
         search === '' ||
         item.name.toLowerCase().includes(search.toLowerCase()) ||
         (item.model?.toLowerCase().includes(search.toLowerCase()) ?? false);
-      const matchesType = activeType === 'all' || item.type === activeType;
-      return matchesSearch && matchesType;
+      const matchesCategory = activeCategory === 'all' || (item.categoryId ?? item.type) === activeCategory;
+      return matchesSearch && matchesCategory;
     });
-  }, [equipment, search, activeType]);
+  }, [equipment, search, activeCategory]);
 
   const grouped = useMemo(() => {
-    const groups: Partial<Record<EquipmentType, EquipmentItem[]>> = {};
+    const groups: Record<string, EquipmentItem[]> = {};
     for (const item of filtered) {
-      if (!groups[item.type]) groups[item.type] = [];
-      groups[item.type]!.push(item);
+      const key = item.categoryId ?? item.type;
+      if (!groups[key]) groups[key] = [];
+      groups[key].push(item);
     }
     return groups;
   }, [filtered]);
-
-  const types = useMemo(
-    () => [...new Set(equipment.map(e => e.type))],
-    [equipment],
-  );
 
   const sideLabel = activeSide === 'front' ? 'Front' : 'Rear';
   const sideColor = activeSide === 'front' ? '#6ee7b7' : '#fcd34d';
@@ -259,52 +275,44 @@ export function EquipmentSidebar({
         </div>
         <div className="flex flex-wrap gap-1">
           <button
-            onClick={() => setActiveType('all')}
+            onClick={() => setActiveCategory('all')}
             className={cn(
               'px-2 py-0.5 rounded-full text-xs font-medium transition-colors',
-              activeType === 'all'
+              activeCategory === 'all'
                 ? 'bg-primary text-primary-foreground'
                 : 'bg-muted text-muted-foreground hover:bg-muted/70',
             )}
           >
             All
           </button>
-          {types
-            .sort((a, b) => TYPE_ORDER.indexOf(a) - TYPE_ORDER.indexOf(b))
-            .map(type => {
-              const col = equipment.find(e => e.type === type)?.color;
-              return (
-                <button
-                  key={type}
-                  onClick={() => setActiveType(activeType === type ? 'all' : type)}
-                  className={cn(
-                    'px-2 py-0.5 rounded-full text-xs font-medium transition-colors',
-                    activeType === type ? 'text-white' : 'bg-muted text-muted-foreground hover:bg-muted/70',
-                  )}
-                  style={activeType === type ? { backgroundColor: col } : {}}
-                >
-                  {EQUIPMENT_TYPE_LABELS[type]}
-                </button>
-              );
-            })}
+          {categories.map(category => (
+            <button
+              key={category.id}
+              onClick={() => setActiveCategory(activeCategory === category.id ? 'all' : category.id)}
+              className={cn(
+                'px-2 py-0.5 rounded-full text-xs font-medium transition-colors',
+                activeCategory === category.id ? 'text-white' : 'bg-muted text-muted-foreground hover:bg-muted/70',
+              )}
+              style={activeCategory === category.id ? { backgroundColor: category.color } : {}}
+            >
+              {category.name}
+            </button>
+          ))}
         </div>
       </div>
 
       <ScrollArea className="flex-1">
         <div className="p-3 space-y-4">
-          {TYPE_ORDER.filter(t => grouped[t]?.length).map(type => (
-            <div key={type}>
+          {categories.filter(category => grouped[category.id]?.length).map(category => (
+            <div key={category.id}>
               <div className="flex items-center gap-2 mb-1.5">
-                <div
-                  className="w-2 h-2 rounded-full flex-shrink-0"
-                  style={{ backgroundColor: equipment.find(e => e.type === type)?.color }}
-                />
+                <div className="w-2 h-2 rounded-full flex-shrink-0" style={{ backgroundColor: category.color }} />
                 <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
-                  {EQUIPMENT_TYPE_LABELS[type]}
+                  {category.name}
                 </span>
               </div>
               <div className="space-y-1">
-                {grouped[type]!.map(item => (
+                {grouped[category.id].map(item => (
                   <DraggableEquipment key={item.id} item={item} activeSide={activeSide} showImages={showImages} />
                 ))}
               </div>
@@ -327,6 +335,7 @@ export function EquipmentSidebar({
           open={addOpen}
           onOpenChange={setAddOpen}
           onAdded={() => onEquipmentAdded?.()}
+          categories={categories}
         />
       </div>
     </aside>
