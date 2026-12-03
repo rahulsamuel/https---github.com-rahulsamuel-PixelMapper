@@ -1,4 +1,4 @@
-import type { RackItem, RackSide } from '@/lib/rack-data';
+import type { RackBay, RackItem, RackSide, RackWidth } from '@/lib/rack-data';
 import { showFeedbackPrompt } from '@/components/feedback/feedback-prompt';
 
 const RU_H = 32;
@@ -132,11 +132,14 @@ async function preloadItemImages(items: RackItem[]): Promise<Map<string, HTMLIma
   return map;
 }
 
-async function drawRack(ctx: CanvasRenderingContext2D, x: number, y: number, side: RackSide, ru: number, items: RackItem[], imageCache: Map<string, HTMLImageElement>, showImages: boolean, mode: RackExportMode) {
+async function drawRack(ctx: CanvasRenderingContext2D, x: number, y: number, side: RackSide, ru: number, items: RackItem[], imageCache: Map<string, HTMLImageElement>, showImages: boolean, mode: RackExportMode, bay: RackBay = 0) {
   const c = getRackColors(side, mode);
   const totalH = CAP_H + ru * RU_H + BOTTOM_CAP_H;
   const equipX = x + RU_NUM_W + RAIL_W;
   const rightRailX = equipX + EQUIP_W;
+
+  // Only this bay's items — a double-wide rack draws each bay separately
+  const bayItems = items.filter(i => (i.bay ?? 0) === bay);
 
   // Enclosure background
   ctx.fillStyle = c.enclosureBg;
@@ -167,7 +170,7 @@ async function drawRack(ctx: CanvasRenderingContext2D, x: number, y: number, sid
   ctx.fillStyle = c.labelColor;
   ctx.font = 'bold 10px ui-monospace, monospace';
   ctx.textAlign = 'center';
-  ctx.fillText(c.label, x + RACK_INNER_W / 2, y + 14);
+  ctx.fillText(bay === 1 ? `${c.label} · BAY B` : c.label, x + RACK_INNER_W / 2, y + 14);
 
   // Cap LED indicator dot
   ctx.beginPath();
@@ -238,8 +241,8 @@ async function drawRack(ctx: CanvasRenderingContext2D, x: number, y: number, sid
   }
 
   // ─── EQUIPMENT ITEMS ───
-  const sideItems = items.filter(i => i.side === side);
-  const ghostItems = items.filter(i => i.side !== side);
+  const sideItems = bayItems.filter(i => i.side === side);
+  const ghostItems = bayItems.filter(i => i.side !== side);
 
   // Draw ghost items first (items placed on the other side)
   ghostItems.forEach(item => {
@@ -346,15 +349,18 @@ async function drawRack(ctx: CanvasRenderingContext2D, x: number, y: number, sid
   ctx.stroke();
 }
 
-export async function downloadRackPng(rackName: string, ru: number, items: RackItem[], showImages = true, mode: RackExportMode = 'color'): Promise<void> {
+export async function downloadRackPng(rackName: string, ru: number, items: RackItem[], showImages = true, mode: RackExportMode = 'color', width: RackWidth = 'single'): Promise<void> {
   const SCALE = 2; // retina
   const PAD = 32;
   const TITLE_H = 44;
   const LABEL_H = 22;
   const DIVIDER_GAP = 40;
+  const BAY_GAP = 16;
   const RACK_H = CAP_H + ru * RU_H + BOTTOM_CAP_H;
+  const bays: RackBay[] = width === 'double' ? [0, 1] : [0];
+  const perSideW = RACK_INNER_W * bays.length + (bays.length - 1) * BAY_GAP;
 
-  const W = PAD * 2 + RACK_INNER_W * 2 + DIVIDER_GAP;
+  const W = PAD * 2 + perSideW * 2 + DIVIDER_GAP;
   const H = PAD + TITLE_H + LABEL_H + RACK_H + PAD;
 
   const canvas = document.createElement('canvas');
@@ -379,24 +385,25 @@ export async function downloadRackPng(rackName: string, ru: number, items: RackI
 
   ctx.fillStyle = isMono ? '#6b7280' : '#52525b';
   ctx.font = '10px ui-monospace, monospace';
-  ctx.fillText(`${ru}U RACK  ·  ${items.filter(i => i.side === 'front').length} FRONT  ·  ${items.filter(i => i.side === 'rear').length} REAR`, W / 2, PAD + 32);
+  const widthLabel = width === 'double' ? 'DOUBLE-WIDE  ·  ' : '';
+  ctx.fillText(`${widthLabel}${ru}U RACK  ·  ${items.filter(i => i.side === 'front').length} FRONT  ·  ${items.filter(i => i.side === 'rear').length} REAR`, W / 2, PAD + 32);
 
   // Rack position
   const frontX = PAD;
-  const rearX = PAD + RACK_INNER_W + DIVIDER_GAP;
+  const rearX = PAD + perSideW + DIVIDER_GAP;
   const bodyY = PAD + TITLE_H + LABEL_H;
 
   // Side labels
   ctx.font = 'bold 9px ui-monospace, monospace';
   ctx.fillStyle = isMono ? '#111827' : '#6ee7b7';
   ctx.textAlign = 'center';
-  ctx.fillText('◀  FRONT VIEW', frontX + RACK_INNER_W / 2, PAD + TITLE_H + 14);
+  ctx.fillText('◀  FRONT VIEW', frontX + perSideW / 2, PAD + TITLE_H + 14);
 
   ctx.fillStyle = isMono ? '#111827' : '#fcd34d';
-  ctx.fillText('REAR VIEW  ▶', rearX + RACK_INNER_W / 2, PAD + TITLE_H + 14);
+  ctx.fillText('REAR VIEW  ▶', rearX + perSideW / 2, PAD + TITLE_H + 14);
 
   // Vertical divider
-  const divX = PAD + RACK_INNER_W + DIVIDER_GAP / 2;
+  const divX = PAD + perSideW + DIVIDER_GAP / 2;
   ctx.strokeStyle = isMono ? '#d1d5db' : '#27272a';
   ctx.lineWidth = 1;
   ctx.beginPath();
@@ -404,10 +411,16 @@ export async function downloadRackPng(rackName: string, ru: number, items: RackI
   ctx.lineTo(divX, H - PAD);
   ctx.stroke();
 
-  // Draw both rack sides
+  // Draw both rack sides (each bay column for double-wide racks)
   const imageCache = showImages ? await preloadItemImages(items) : new Map<string, HTMLImageElement>();
-  drawRack(ctx, frontX, bodyY, 'front', ru, items, imageCache, showImages, mode);
-  drawRack(ctx, rearX, bodyY, 'rear', ru, items, imageCache, showImages, mode);
+  bays.forEach((bay, i) => {
+    const bayX = frontX + i * (RACK_INNER_W + BAY_GAP);
+    drawRack(ctx, bayX, bodyY, 'front', ru, items, imageCache, showImages, mode, bay);
+  });
+  bays.forEach((bay, i) => {
+    const bayX = rearX + i * (RACK_INNER_W + BAY_GAP);
+    drawRack(ctx, bayX, bodyY, 'rear', ru, items, imageCache, showImages, mode, bay);
+  });
 
   // Trigger download via blob
   canvas.toBlob(blob => {

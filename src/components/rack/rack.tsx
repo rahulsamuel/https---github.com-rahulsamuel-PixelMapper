@@ -1,7 +1,7 @@
 'use client';
 
 import { useDrop, useDrag } from 'react-dnd';
-import type { EquipmentItem, RackItem, RackSide } from '@/lib/rack-data';
+import type { EquipmentItem, RackBay, RackItem, RackSide, RackWidth } from '@/lib/rack-data';
 import { cn } from '@/lib/utils';
 import { useRef, useState } from 'react';
 import { Trash2, Server, Zap, Network, Package, Tv, HelpCircle, Download, Pencil, Check, X } from 'lucide-react';
@@ -103,7 +103,7 @@ function EquipmentBlock({
   activeSide: RackSide;
   showImages: boolean;
   onRemove: (rackId: number, instanceId: string) => void;
-  onMove: (rackId: number, item: RackItem, newRu: number) => void;
+  onMove: (rackId: number, item: RackItem, newRu: number, bay?: RackBay) => void;
   onRenameItem: (rackId: number, instanceId: string, name: string) => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -130,7 +130,8 @@ function EquipmentBlock({
         !ref.current ||
         draggedItem.instanceId === item.instanceId ||
         draggedItem.rackId !== rackId ||
-        draggedItem.side !== item.side
+        draggedItem.side !== item.side ||
+        (draggedItem.bay ?? 0) !== (item.bay ?? 0)
       ) return;
       const rect = ref.current.getBoundingClientRect();
       const offset = monitor.getClientOffset();
@@ -138,7 +139,7 @@ function EquipmentBlock({
       const relY = offset.y - rect.top;
       const ruOffset = Math.round(relY / RU_HEIGHT);
       const newTopRu = item.ru - ruOffset;
-      if (draggedItem.ru !== newTopRu) onMove(rackId, draggedItem, newTopRu);
+      if (draggedItem.ru !== newTopRu) onMove(rackId, draggedItem, newTopRu, item.bay ?? 0);
     },
   }));
 
@@ -319,7 +320,7 @@ function RackSlot({
   activeSide: RackSide;
   showImages: boolean;
   onRemove: (rackId: number, instanceId: string) => void;
-  onMove: (rackId: number, item: RackItem, newRu: number) => void;
+  onMove: (rackId: number, item: RackItem, newRu: number, bay?: RackBay) => void;
   onRenameItem: (rackId: number, instanceId: string, name: string) => void;
 }) {
   const [{ isOver, canDrop }, drop] = useDrop(() => ({
@@ -366,8 +367,11 @@ export function Rack({
   id,
   name,
   ru,
+  width,
+  bay,
   items,
   activeSide,
+  showHeader = true,
   showImages,
   onDrop,
   onMove,
@@ -375,20 +379,25 @@ export function Rack({
   onDelete,
   onRename,
   onResize,
+  onWidthChange,
   onRenameItem,
 }: {
   id: number;
   name: string;
   ru: number;
+  width: RackWidth;
+  bay: RackBay;
   items: RackItem[];
   activeSide: RackSide;
+  showHeader?: boolean;
   showImages: boolean;
-  onDrop: (rackId: number, item: EquipmentItem, targetRu: number, side: RackSide) => void;
-  onMove: (rackId: number, item: RackItem, newRu: number) => void;
+  onDrop: (rackId: number, item: EquipmentItem, targetRu: number, side: RackSide, bay: RackBay) => void;
+  onMove: (rackId: number, item: RackItem, newRu: number, bay?: RackBay) => void;
   onRemove: (rackId: number, instanceId: string) => void;
   onDelete: (rackId: number) => void;
   onRename: (rackId: number, name: string) => void;
   onResize: (rackId: number, ru: number, force?: boolean) => void;
+  onWidthChange: (rackId: number, width: RackWidth) => void;
   onRenameItem: (rackId: number, instanceId: string, name: string) => void;
 }) {
   const [editingName, setEditingName] = useState(false);
@@ -398,8 +407,8 @@ export function Rack({
   const cfg = SIDE_CONFIG[activeSide];
   const otherSide: RackSide = activeSide === 'front' ? 'rear' : 'front';
   const otherCfg = SIDE_CONFIG[otherSide];
-  const sideItems = items.filter(i => i.side === activeSide);
-  const otherSideItems = items.filter(i => i.side === otherSide);
+  const sideItems = items.filter(i => i.side === activeSide && (i.bay ?? 0) === bay);
+  const otherSideItems = items.filter(i => i.side !== activeSide && (i.bay ?? 0) === bay);
   const usedRu = sideItems.reduce((sum, i) => sum + i.equipment.ru, 0);
   const freeRu = ru - usedRu;
   const totalPower = sideItems.reduce((sum, i) => sum + (i.equipment.wattage ?? 0), 0);
@@ -424,7 +433,7 @@ export function Rack({
     drop: (dragged: (EquipmentItem | RackItem) & { rackId?: number; side?: RackSide }, monitor) => {
       if (monitor.didDrop()) return;
       const offset = monitor.getClientOffset();
-      const el = document.getElementById(`rack-body-${id}-${activeSide}`);
+      const el = document.getElementById(`rack-body-${id}-${activeSide}-${bay}`);
       if (!el || !offset) return;
       const rect = el.getBoundingClientRect();
       const relY = offset.y - rect.top;
@@ -435,15 +444,15 @@ export function Rack({
       if ('instanceId' in dragged) {
         if (dragged.rackId !== id) {
           onRemove(dragged.rackId!, dragged.instanceId);
-          onDrop(id, dragged.equipment, clamped, activeSide);
+          onDrop(id, dragged.equipment, clamped, activeSide, bay);
         } else {
-          onMove(id, dragged, clamped);
+          onMove(id, dragged, clamped, bay);
         }
       } else {
-        onDrop(id, dragged, clamped, activeSide);
+        onDrop(id, dragged, clamped, activeSide, bay);
       }
     },
-  }), [id, ru, activeSide, onDrop, onMove, onRemove]);
+  }), [id, ru, activeSide, bay, onDrop, onMove, onRemove]);
 
   const commitName = () => {
     setEditingName(false);
@@ -466,7 +475,7 @@ export function Rack({
   };
 
   const handleDownload = () => {
-    downloadRackPng(name, ru, items);
+    downloadRackPng(name, ru, items, true, 'color', width);
   };
 
   return (
@@ -508,7 +517,10 @@ export function Rack({
       </AlertDialog>
 
       {/* Rack header */}
-      <div className="mb-2">
+      <div
+        className="mb-2"
+        style={{ visibility: showHeader ? 'visible' : 'hidden' }}
+      >
         <div className="flex items-center gap-1 mb-1">
           {editingName ? (
             <div className="flex items-center gap-1 flex-1">
@@ -558,12 +570,36 @@ export function Rack({
             <><span className="text-muted-foreground/40">·</span><span className="font-mono text-amber-500">{totalPower}W</span></>
           )}
           <select
-            value={ru}
-            onChange={e => handleResizeChange(Number(e.target.value))}
+            value={width}
+            onChange={e => onWidthChange(id, e.target.value as RackWidth)}
             className="ml-auto text-xs bg-transparent border border-border rounded px-1 py-0 h-5 cursor-pointer"
+            aria-label="Rack width"
           >
-            {[8, 12, 16, 20, 24, 32, 42].map(n => <option key={n} value={n}>{n}U</option>)}
+            <option value="single">Single</option>
+            <option value="double">Double-wide</option>
           </select>
+          <select
+            value={[8, 12, 16, 20, 24, 28, 30, 32, 42].includes(ru) ? ru : ''}
+            onChange={e => e.target.value && handleResizeChange(Number(e.target.value))}
+            className="text-xs bg-transparent border border-border rounded px-1 py-0 h-5 cursor-pointer"
+            aria-label="Rack height preset"
+          >
+            <option value="">Custom</option>
+            {[8, 12, 16, 20, 24, 28, 30, 32, 42].map(n => <option key={n} value={n}>{n}U</option>)}
+          </select>
+          <input
+            type="number"
+            min={1}
+            max={100}
+            value={ru}
+            onChange={e => {
+              const next = Number(e.target.value);
+              if (Number.isInteger(next) && next >= 1 && next <= 100) handleResizeChange(next);
+            }}
+            className="w-12 text-xs bg-transparent border border-border rounded px-1 py-0 h-5 text-center"
+            aria-label="Custom rack height in rack units"
+          />
+          <span className="text-[10px]">U</span>
         </div>
       </div>
 
@@ -587,7 +623,7 @@ export function Rack({
           </div>
           <div className="flex items-center gap-2">
             <span className="text-xs font-bold font-mono tracking-widest" style={{ color: cfg.labelColor }}>
-              {cfg.label}
+              {cfg.label}{width === 'double' ? ` · BAY ${bay === 0 ? 'A' : 'B'}` : ''}
             </span>
             {otherSideItems.length > 0 && (
               <span
@@ -625,7 +661,7 @@ export function Rack({
           <RailColumn totalRu={ru} side={activeSide} />
 
           <div
-            id={`rack-body-${id}-${activeSide}`}
+            id={`rack-body-${id}-${activeSide}-${bay}`}
             ref={dropRef as unknown as React.Ref<HTMLDivElement>}
             className="flex-1 relative"
             style={{ background: cfg.bodyBg }}
@@ -696,7 +732,7 @@ export function Rack({
                   key={ruNum}
                   ruNum={ruNum}
                   isOccupied={occupiedRus.has(ruNum)}
-                  onDrop={item => onDrop(id, item, ruNum, activeSide)}
+                  onDrop={item => onDrop(id, item, ruNum, activeSide, bay)}
                   item={topItem}
                   rackId={id}
                   activeSide={activeSide}

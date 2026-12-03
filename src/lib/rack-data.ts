@@ -2,6 +2,8 @@
 export type EquipmentType = 'processor' | 'power' | 'network' | 'utility' | 'media' | 'other';
 export type MountableAt = 'front' | 'rear' | 'both';
 export type RackSide = 'front' | 'rear';
+export type RackWidth = 'single' | 'double';
+export type RackBay = 0 | 1;
 
 export interface EquipmentItem {
   id: string;
@@ -21,6 +23,7 @@ export interface RackItem {
   equipment: EquipmentItem;
   ru: number;         // Top-most RU this item occupies (1-indexed from bottom)
   side: RackSide;     // Which physical side of the rack this is mounted on
+  bay?: RackBay;       // Left or right bay in a double-wide rack
   customName?: string; // User-defined label (overrides equipment.name for display)
 }
 

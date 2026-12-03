@@ -5,7 +5,7 @@ import { DndProvider } from 'react-dnd';
 import { HTML5Backend } from 'react-dnd-html5-backend';
 import { Rack } from './rack';
 import { EquipmentSidebar } from './equipment-sidebar';
-import type { EquipmentItem, RackItem, RackSide } from '@/lib/rack-data';
+import type { EquipmentItem, RackBay, RackItem, RackSide, RackWidth } from '@/lib/rack-data';
 import { defaultEquipmentLibrary } from '@/lib/rack-data';
 import { Button } from '@/components/ui/button';
 import { Plus, Trash2, LayoutGrid, Download, ChevronLeft, ChevronRight, ImageIcon, Type } from 'lucide-react';
@@ -34,6 +34,7 @@ interface RackState {
   id: number;
   name: string;
   ru: number;
+  width: RackWidth;
   items: RackItem[];
 }
 
@@ -47,8 +48,8 @@ function parseRackSettings(raw: unknown): RackSettings | null {
   const s = raw as Record<string, unknown>;
   const nextRackId = s.nextRackId;
   if (!Array.isArray(s.racks) || typeof nextRackId !== 'number') return null;
-  const racks = s.racks as RackState[];
-  const valid = racks.every(r =>
+  const rawRacks = s.racks as Array<Partial<RackState>>;
+  const valid = rawRacks.every(r =>
     r !== null &&
     typeof r === 'object' &&
     typeof r.id === 'number' &&
@@ -56,7 +57,18 @@ function parseRackSettings(raw: unknown): RackSettings | null {
     typeof r.ru === 'number' &&
     Array.isArray(r.items)
   );
-  return valid ? { racks, nextRackId } : null;
+  if (!valid) return null;
+  const racks: RackState[] = rawRacks.map(r => ({
+    id: r.id as number,
+    name: r.name as string,
+    ru: Math.max(1, Math.round(r.ru as number)),
+    width: r.width === 'double' ? 'double' : 'single',
+    items: (r.items as RackItem[]).map(item => ({
+      ...item,
+      bay: item.bay === 1 ? 1 : 0,
+    })),
+  }));
+  return { racks, nextRackId };
 }
 
 async function fetchEquipmentLibrary(): Promise<EquipmentItem[]> {
@@ -73,7 +85,7 @@ async function fetchEquipmentLibrary(): Promise<EquipmentItem[]> {
 
 export function RackBuilder() {
   const [racks, setRacks] = usePersistentState<RackState[]>('rack-builder:racks', [
-    { id: 1, name: 'Main Rack', ru: 24, items: [] },
+    { id: 1, name: 'Main Rack', ru: 24, width: 'single', items: [] },
   ]);
   const [nextRackId, setNextRackId] = usePersistentState<number>('rack-builder:nextRackId', 2);
   const [equipmentLibrary, setEquipmentLibrary] = useState<EquipmentItem[]>(defaultEquipmentLibrary);
@@ -165,8 +177,19 @@ export function RackBuilder() {
   });
 
   const addRack = () => {
-    setRacks(prev => [...prev, { id: nextRackId, name: `Rack ${nextRackId}`, ru: 24, items: [] }]);
+    setRacks(prev => [...prev, { id: nextRackId, name: `Rack ${nextRackId}`, ru: 24, width: 'single', items: [] }]);
     setNextRackId(prev => prev + 1);
+  };
+
+  const setRackWidth = (rackId: number, width: RackWidth) => {
+    setRacks(prev => prev.map(rack => {
+      if (rack.id !== rackId) return rack;
+      if (width === 'single' && rack.items.some(item => item.bay === 1)) {
+        setNotice('Move equipment from Bay B before changing this rack to single width.');
+        return rack;
+      }
+      return { ...rack, width };
+    }));
   };
 
   const deleteRack = (rackId: number) => {
@@ -207,12 +230,12 @@ export function RackBuilder() {
     ));
   };
 
-  const handleDrop = (rackId: number, item: EquipmentItem, targetRu: number, side: RackSide) => {
+  const handleDrop = (rackId: number, item: EquipmentItem, targetRu: number, side: RackSide, bay: RackBay) => {
     setRacks(prev => prev.map(rack => {
       if (rack.id !== rackId) return rack;
       if (targetRu < 1 || targetRu + item.ru - 1 > rack.ru) return rack;
-      // Conflict check: only items on the same side conflict
-      const sideItems = rack.items.filter(i => i.side === side);
+      // Conflict check: only items on the same side and bay conflict
+      const sideItems = rack.items.filter(i => i.side === side && (i.bay ?? 0) === bay);
       for (let i = 0; i < item.ru; i++) {
         const checkRu = targetRu - i;
         if (sideItems.some(existing =>
@@ -224,24 +247,25 @@ export function RackBuilder() {
         equipment: item,
         ru: targetRu,
         side,
+        bay,
       };
       return { ...rack, items: [...rack.items, newItem].sort((a, b) => b.ru - a.ru) };
     }));
   };
 
-  const moveItem = (rackId: number, item: RackItem, newRu: number) => {
+  const moveItem = (rackId: number, item: RackItem, newRu: number, bay: RackBay = item.bay ?? 0) => {
     setRacks(prev => prev.map(rack => {
       if (rack.id !== rackId) return rack;
       const others = rack.items.filter(i => i.instanceId !== item.instanceId);
       if (newRu < 1 || newRu + item.equipment.ru - 1 > rack.ru) return rack;
-      const sideOthers = others.filter(i => i.side === item.side);
+      const sideOthers = others.filter(i => i.side === item.side && (i.bay ?? 0) === bay);
       for (let i = 0; i < item.equipment.ru; i++) {
         const checkRu = newRu - i;
         if (sideOthers.some(existing =>
           existing.ru >= checkRu && existing.ru - existing.equipment.ru + 1 <= checkRu
         )) return rack;
       }
-      const moved = { ...item, ru: newRu };
+      const moved = { ...item, ru: newRu, bay };
       return { ...rack, items: [...others, moved].sort((a, b) => b.ru - a.ru) };
     }));
   };
@@ -253,10 +277,10 @@ export function RackBuilder() {
   };
 
   const downloadAll = (mode: RackExportMode = 'color') => {
-    racks.forEach(r => downloadRackPng(r.name, r.ru, r.items, showImages, mode));
+    racks.forEach(r => downloadRackPng(r.name, r.ru, r.items, showImages, mode, r.width));
   };
 
-  const totalItems = racks.reduce((sum, r) => sum + r.items.filter(i => i.side === activeSide).length, 0);
+  const totalItems = racks.reduce((sum, r) => sum + r.items.length, 0);
 
   return (
     <DndProvider backend={HTML5Backend}>
@@ -349,7 +373,7 @@ export function RackBuilder() {
               <LayoutGrid className="h-3.5 w-3.5" />
               <span>{racks.length} {racks.length === 1 ? 'rack' : 'racks'}</span>
               {totalItems > 0 && (
-                <span className="text-xs">&middot; {totalItems} items on {activeSide}</span>
+                <span className="text-xs">&middot; {totalItems} items across front and rear</span>
               )}
             </div>
 
@@ -433,25 +457,74 @@ export function RackBuilder() {
                 </div>
               </div>
             ) : (
-              <div className="flex gap-8 p-8 items-start min-w-max min-h-full" style={{ background: '#0f0f0f' }}>
-                {racks.map(rack => (
-                  <Rack
-                    key={rack.id}
-                    id={rack.id}
-                    name={rack.name}
-                    ru={rack.ru}
-                    items={rack.items}
-                    activeSide={activeSide}
-                    onDrop={handleDrop}
-                    onMove={moveItem}
-                    onRemove={removeItem}
-                    onDelete={deleteRack}
-                    onRename={renameRack}
-                    onResize={resizeRack}
-                    onRenameItem={renameItem}
-                    showImages={showImages}
-                  />
-                ))}
+              <div className="flex flex-col gap-10 p-8 items-start min-w-max min-h-full" style={{ background: '#0f0f0f' }}>
+                {racks.map(rack => {
+                  const bays: RackBay[] = rack.width === 'double' ? [0, 1] : [0];
+                  return (
+                    <section key={rack.id} className="space-y-3">
+                      <div className="flex items-center gap-3 text-xs uppercase tracking-[0.18em] text-muted-foreground">
+                        <span className="font-semibold text-foreground">{rack.name}</span>
+                        <span>{rack.width === 'double' ? 'Double-wide' : 'Single-wide'} · {rack.ru}U</span>
+                      </div>
+                      <div className="flex gap-8 items-start">
+                        <div className="space-y-2">
+                          <div className="text-[11px] font-bold tracking-[0.2em] text-emerald-400">FRONT VIEW</div>
+                          <div className="flex gap-4 items-start">
+                            {bays.map(bay => (
+                              <Rack
+                                key={`front-${rack.id}-${bay}`}
+                                id={rack.id}
+                                name={rack.name}
+                                ru={rack.ru}
+                                width={rack.width}
+                                bay={bay}
+                                items={rack.items}
+                                activeSide="front"
+                                showHeader={bay === 0}
+                                onDrop={handleDrop}
+                                onMove={moveItem}
+                                onRemove={removeItem}
+                                onDelete={deleteRack}
+                                onRename={renameRack}
+                                onResize={resizeRack}
+                                onWidthChange={setRackWidth}
+                                onRenameItem={renameItem}
+                                showImages={showImages}
+                              />
+                            ))}
+                          </div>
+                        </div>
+                        <div className="space-y-2">
+                          <div className="text-[11px] font-bold tracking-[0.2em] text-amber-300">REAR VIEW</div>
+                          <div className="flex gap-4 items-start">
+                            {bays.map(bay => (
+                              <Rack
+                                key={`rear-${rack.id}-${bay}`}
+                                id={rack.id}
+                                name={rack.name}
+                                ru={rack.ru}
+                                width={rack.width}
+                                bay={bay}
+                                items={rack.items}
+                                activeSide="rear"
+                                showHeader={false}
+                                onDrop={handleDrop}
+                                onMove={moveItem}
+                                onRemove={removeItem}
+                                onDelete={deleteRack}
+                                onRename={renameRack}
+                                onResize={resizeRack}
+                                onWidthChange={setRackWidth}
+                                onRenameItem={renameItem}
+                                showImages={showImages}
+                              />
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+                    </section>
+                  );
+                })}
               </div>
             )}
           </div>
