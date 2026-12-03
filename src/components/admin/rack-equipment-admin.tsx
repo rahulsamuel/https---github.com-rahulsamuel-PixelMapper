@@ -95,6 +95,7 @@ function ImageUploadField({
   imageUrl,
   equipmentId,
   side,
+  aspectRatio,
   onUploaded,
   onClear,
 }: {
@@ -102,6 +103,7 @@ function ImageUploadField({
   imageUrl: string | null;
   equipmentId: string | null;
   side: 'front' | 'rear';
+  aspectRatio: number;
   onUploaded: (url: string) => void;
   onClear: () => void;
 }) {
@@ -136,7 +138,7 @@ function ImageUploadField({
         >
           {imageUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={imageUrl} alt={label} className="w-full h-full object-cover" />
+            <img src={imageUrl} alt={label} className="w-full h-full object-contain" />
           ) : (
             <ImageIcon className="h-5 w-5 text-muted-foreground/40" />
           )}
@@ -163,7 +165,7 @@ function ImageUploadField({
       <ImageCropModal
         open={cropSrc !== null}
         imageSrc={cropSrc}
-        aspectRatio={1.5}
+        aspectRatio={aspectRatio}
         onCancel={() => setCropSrc(null)}
         onConfirm={handleCropConfirm}
       />
@@ -191,8 +193,10 @@ function EquipmentForm({
   });
 
   const selectedType = watch('type');
+  const selectedRu = Number(watch('ru')) || 1;
   const selectedMountableAt = watch('mountableAt');
   const selectedIsActive = watch('isActive');
+  const imageAspectRatio = Math.max(2.7, 10.8 / selectedRu);
 
   const [frontImageUrl, setFrontImageUrl] = useState<string | null>(editTarget?.frontImageUrl ?? null);
   const [rearImageUrl, setRearImageUrl] = useState<string | null>(editTarget?.rearImageUrl ?? null);
@@ -285,6 +289,7 @@ function EquipmentForm({
             imageUrl={frontImageUrl}
             equipmentId={editTarget?.id ?? null}
             side="front"
+            aspectRatio={imageAspectRatio}
             onUploaded={setFrontImageUrl}
             onClear={() => setFrontImageUrl(null)}
           />
@@ -293,6 +298,7 @@ function EquipmentForm({
             imageUrl={rearImageUrl}
             equipmentId={editTarget?.id ?? null}
             side="rear"
+            aspectRatio={imageAspectRatio}
             onUploaded={setRearImageUrl}
             onClear={() => setRearImageUrl(null)}
           />

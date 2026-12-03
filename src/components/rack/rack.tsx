@@ -236,8 +236,8 @@ function EquipmentBlock({
             <img
               src={sideImage}
               alt={displayName}
-              className="max-w-full max-h-full"
-              style={{ objectFit: 'contain' as const, width: '100%', height: '100%' }}
+              className="max-w-full max-h-full block"
+              style={{ objectFit: 'contain' as const, width: 'auto', height: 'auto' }}
               draggable={false}
             />
             <div
