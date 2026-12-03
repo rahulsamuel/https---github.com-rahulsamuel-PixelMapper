@@ -19,6 +19,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import {
   PanelRightClose,
+  PanelRightOpen,
   MousePointerClick,
   Trash2,
   Server,
@@ -65,11 +66,23 @@ export function EquipmentPropertiesPanel({
     setIpValue(item?.ipAddress ?? '');
   }, [item?.instanceId, item?.customName, item?.ipAddress]);
 
-  if (collapsed) return null;
+  if (collapsed) {
+    return (
+      <aside className="h-full w-10 flex-shrink-0 border-l bg-background/60 backdrop-blur-sm flex items-start justify-center pt-3">
+        <button
+          onClick={onToggleCollapsed}
+          className="text-muted-foreground hover:text-foreground transition-colors"
+          title="Open properties panel"
+        >
+          <PanelRightOpen className="h-4 w-4" />
+        </button>
+      </aside>
+    );
+  }
 
   if (!item) {
     return (
-      <aside className="w-72 flex-shrink-0 border-l bg-background/60 backdrop-blur-sm flex flex-col">
+      <aside className="h-full w-72 flex-shrink-0 border-l bg-background/60 backdrop-blur-sm flex flex-col">
         <div className="flex-shrink-0 border-b px-4 py-2.5 flex items-center justify-between">
           <span className="text-xs font-bold tracking-[0.18em] text-muted-foreground uppercase">Properties</span>
           <button
@@ -108,7 +121,7 @@ export function EquipmentPropertiesPanel({
   };
 
   return (
-    <aside className="w-72 flex-shrink-0 border-l bg-background/60 backdrop-blur-sm flex flex-col">
+    <aside className="h-full w-72 flex-shrink-0 border-l bg-background/60 backdrop-blur-sm flex flex-col">
       <div className="flex-shrink-0 border-b px-4 py-2.5 flex items-center justify-between">
         <span className="text-xs font-bold tracking-[0.18em] text-muted-foreground uppercase">Properties</span>
         <button

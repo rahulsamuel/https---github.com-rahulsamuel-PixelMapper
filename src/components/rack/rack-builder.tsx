@@ -476,107 +476,111 @@ export function RackBuilder() {
             </div>
           </div>
 
-          {/* Rack canvas */}
-          <div className="flex-1 overflow-auto bg-[#0f0f0f]">
-            {racks.length === 0 ? (
-              <div className="h-full flex items-center justify-center">
-                <div className="text-center space-y-3">
-                  <LayoutGrid className="h-10 w-10 text-muted-foreground/30 mx-auto" />
-                  <p className="text-muted-foreground text-sm">No racks. Click Add Rack to start.</p>
-                  <Button onClick={addRack} size="sm">
-                    <Plus className="mr-1.5 h-3.5 w-3.5" />
-                    Add Rack
-                  </Button>
+          {/* Rack canvas and properties panel */}
+          <div className="flex-1 min-h-0 flex overflow-hidden bg-[#0f0f0f]">
+            <div className="flex-1 min-w-0 overflow-auto">
+              {racks.length === 0 ? (
+                <div className="h-full flex items-center justify-center">
+                  <div className="text-center space-y-3">
+                    <LayoutGrid className="h-10 w-10 text-muted-foreground/30 mx-auto" />
+                    <p className="text-muted-foreground text-sm">No racks. Click Add Rack to start.</p>
+                    <Button onClick={addRack} size="sm">
+                      <Plus className="mr-1.5 h-3.5 w-3.5" />
+                      Add Rack
+                    </Button>
+                  </div>
                 </div>
-              </div>
-            ) : (
-              <div className="flex flex-col gap-10 p-8 items-start min-w-max min-h-full" style={{ background: '#0f0f0f' }}>
-                {racks.map(rack => {
-                  const bays: RackBay[] = rack.width === 'double' ? [0, 1] : [0];
-                  return (
-                    <section key={rack.id} className="space-y-3">
-                      <div className="flex items-center gap-3 text-xs uppercase tracking-[0.18em] text-muted-foreground">
-                        <span className="font-semibold text-foreground">{rack.name}</span>
-                        <span>{rack.width === 'double' ? 'Double-wide' : 'Single-wide'} · {rack.ru}U</span>
-                      </div>
-                      <div className="flex gap-8 items-start">
-                        <div className="space-y-2">
-                          <div className="text-[11px] font-bold tracking-[0.2em] text-emerald-400">FRONT VIEW</div>
-                          <div className="flex gap-4 items-start">
-                            {bays.map(bay => (
-                              <Rack
-                                key={`front-${rack.id}-${bay}`}
-                                id={rack.id}
-                                name={rack.name}
-                                ru={rack.ru}
-                                width={rack.width}
-                                bay={bay}
-                                items={rack.items}
-                                activeSide="front"
-                                showHeader={bay === 0}
-                                onDrop={handleDrop}
-                                onMove={moveItem}
-                                onRemove={removeItem}
-                                onDelete={deleteRackWithSelection}
-                                onRename={renameRack}
-                                onResize={resizeRack}
-                                onWidthChange={setRackWidth}
-                                onRenameItem={renameItem}
-                                selectedInstanceId={selectedItem?.rackId === rack.id ? selectedItem.instanceId : undefined}
-                                onSelectItem={handleSelectItem}
-                                showImages={showImages}
-                              />
-                            ))}
+              ) : (
+                <div className="flex flex-col gap-10 p-8 items-start min-w-max min-h-full" style={{ background: '#0f0f0f' }}>
+                  {racks.map(rack => {
+                    const bays: RackBay[] = rack.width === 'double' ? [0, 1] : [0];
+                    return (
+                      <section key={rack.id} className="space-y-3">
+                        <div className="flex items-center gap-3 text-xs uppercase tracking-[0.18em] text-muted-foreground">
+                          <span className="font-semibold text-foreground">{rack.name}</span>
+                          <span>{rack.width === 'double' ? 'Double-wide' : 'Single-wide'} · {rack.ru}U</span>
+                        </div>
+                        <div className="flex gap-8 items-start">
+                          <div className="space-y-2">
+                            <div className="text-[11px] font-bold tracking-[0.2em] text-emerald-400">FRONT VIEW</div>
+                            <div className="flex gap-4 items-start">
+                              {bays.map(bay => (
+                                <Rack
+                                  key={`front-${rack.id}-${bay}`}
+                                  id={rack.id}
+                                  name={rack.name}
+                                  ru={rack.ru}
+                                  width={rack.width}
+                                  bay={bay}
+                                  items={rack.items}
+                                  activeSide="front"
+                                  showHeader={bay === 0}
+                                  onDrop={handleDrop}
+                                  onMove={moveItem}
+                                  onRemove={removeItem}
+                                  onDelete={deleteRackWithSelection}
+                                  onRename={renameRack}
+                                  onResize={resizeRack}
+                                  onWidthChange={setRackWidth}
+                                  onRenameItem={renameItem}
+                                  selectedInstanceId={selectedItem?.rackId === rack.id ? selectedItem.instanceId : undefined}
+                                  onSelectItem={handleSelectItem}
+                                  showImages={showImages}
+                                />
+                              ))}
+                            </div>
+                          </div>
+                          <div className="space-y-2">
+                            <div className="text-[11px] font-bold tracking-[0.2em] text-amber-300">REAR VIEW</div>
+                            <div className="flex gap-4 items-start">
+                              {bays.map(bay => (
+                                <Rack
+                                  key={`rear-${rack.id}-${bay}`}
+                                  id={rack.id}
+                                  name={rack.name}
+                                  ru={rack.ru}
+                                  width={rack.width}
+                                  bay={bay}
+                                  items={rack.items}
+                                  activeSide="rear"
+                                  showHeader={false}
+                                  onDrop={handleDrop}
+                                  onMove={moveItem}
+                                  onRemove={removeItem}
+                                  onDelete={deleteRackWithSelection}
+                                  onRename={renameRack}
+                                  onResize={resizeRack}
+                                  onWidthChange={setRackWidth}
+                                  onRenameItem={renameItem}
+                                  selectedInstanceId={selectedItem?.rackId === rack.id ? selectedItem.instanceId : undefined}
+                                  onSelectItem={handleSelectItem}
+                                  showImages={showImages}
+                                />
+                              ))}
+                            </div>
                           </div>
                         </div>
-                        <div className="space-y-2">
-                          <div className="text-[11px] font-bold tracking-[0.2em] text-amber-300">REAR VIEW</div>
-                          <div className="flex gap-4 items-start">
-                            {bays.map(bay => (
-                              <Rack
-                                key={`rear-${rack.id}-${bay}`}
-                                id={rack.id}
-                                name={rack.name}
-                                ru={rack.ru}
-                                width={rack.width}
-                                bay={bay}
-                                items={rack.items}
-                                activeSide="rear"
-                                showHeader={false}
-                                onDrop={handleDrop}
-                                onMove={moveItem}
-                                onRemove={removeItem}
-                                onDelete={deleteRackWithSelection}
-                                onRename={renameRack}
-                                onResize={resizeRack}
-                                onWidthChange={setRackWidth}
-                                onRenameItem={renameItem}
-                                selectedInstanceId={selectedItem?.rackId === rack.id ? selectedItem.instanceId : undefined}
-                                onSelectItem={handleSelectItem}
-                                showImages={showImages}
-                              />
-                            ))}
-                          </div>
-                        </div>
-                      </div>
-                    </section>
-                  );
-                })}
-              </div>
+                      </section>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {selectedRackItem && (
+              <EquipmentPropertiesPanel
+                rackId={selectedRackId}
+                item={selectedRackItem}
+                activeSide={activeSide}
+                collapsed={panelCollapsed}
+                onToggleCollapsed={() => setPanelCollapsed(c => !c)}
+                onRename={renameItem}
+                onIpChange={updateItemIp}
+                onRemove={removeItem}
+              />
             )}
           </div>
         </div>
-
-        <EquipmentPropertiesPanel
-          rackId={selectedRackId}
-          item={selectedRackItem}
-          activeSide={activeSide}
-          collapsed={panelCollapsed}
-          onToggleCollapsed={() => setPanelCollapsed(c => !c)}
-          onRename={renameItem}
-          onIpChange={updateItemIp}
-          onRemove={removeItem}
-        />
       </div>
     </DndProvider>
   );
