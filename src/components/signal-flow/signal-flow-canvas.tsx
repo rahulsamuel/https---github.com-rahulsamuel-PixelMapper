@@ -806,6 +806,7 @@ export function SignalFlowCanvas({ data, onChange, exportRef, projectPicker, loa
             return (
               <div
                 key={device.id}
+                data-export-device
                 className={cn(
                   "absolute rounded-lg shadow-lg border-2 transition-shadow select-none",
                   isSelected ? "border-primary shadow-primary/20 ring-2 ring-primary/30" : "border-white/10"
@@ -839,7 +840,7 @@ export function SignalFlowCanvas({ data, onChange, exportRef, projectPicker, loa
                   {positions.inputs.map((p) => {
                     const absY = p.y - device.y;
                     return (
-                      <div key={p.port.id} className="absolute flex items-center" style={{ left: -PORT_RADIUS, top: absY - DEVICE_HEADER_HEIGHT - PORT_RADIUS }}>
+                      <div data-export-port key={p.port.id} className="absolute flex items-center" style={{ left: -PORT_RADIUS, top: absY - DEVICE_HEADER_HEIGHT - PORT_RADIUS }}>
                         <button
                           className={cn("rounded-full border-2 border-white/60 hover:border-white hover:scale-125 transition-transform", connectedPortKeys.has(`${device.id}:${p.port.id}`) && "ring-2 ring-white ring-offset-1 ring-offset-[#0a0a0a]")}
                           style={{
@@ -864,7 +865,7 @@ export function SignalFlowCanvas({ data, onChange, exportRef, projectPicker, loa
                   {positions.outputs.map((p) => {
                     const absY = p.y - device.y;
                     return (
-                      <div key={p.port.id} className="absolute flex items-center justify-end" style={{ right: -PORT_RADIUS, top: absY - DEVICE_HEADER_HEIGHT - PORT_RADIUS }}>
+                      <div data-export-port key={p.port.id} className="absolute flex items-center justify-end" style={{ right: -PORT_RADIUS, top: absY - DEVICE_HEADER_HEIGHT - PORT_RADIUS }}>
                         <span
                           data-export-label="port"
                           className="mr-1.5 block w-[68px] truncate text-right text-[10px] leading-4 text-white/80"
