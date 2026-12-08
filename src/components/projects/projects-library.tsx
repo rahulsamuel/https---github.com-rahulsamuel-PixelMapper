@@ -3,8 +3,10 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronLeft, ChevronRight, FolderOpen, Loader2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, FolderOpen, Loader2, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ProjectRow } from "@/components/projects/project-row";
 import { useAuth } from "@/contexts/auth-context";
 import { useToast } from "@/hooks/use-toast";
@@ -17,12 +19,14 @@ import {
 import {
   cloneCloudProject,
   deleteCloudProject,
+  getCachedCloudProjectSummaries,
   getCloudProject,
   getUserCloudProjectSummaries,
   type CloudProjectSummary,
 } from "@/lib/cloud-projects";
 
-const PAGE_SIZE = 20;
+const PAGE_SIZE_OPTIONS = [5, 10, 20];
+const DEFAULT_PAGE_SIZE = 5;
 
 export function ProjectsLibrary() {
   const { user } = useAuth();
@@ -34,6 +38,8 @@ export function ProjectsLibrary() {
   const [listError, setListError] = useState<string | null>(null);
   const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
+  const [searchQuery, setSearchQuery] = useState("");
 
   useEffect(() => {
     setActiveProjectId(readStoredSelection(SELECTED_PROJECT_STORAGE_KEY));
@@ -41,6 +47,12 @@ export function ProjectsLibrary() {
 
   useEffect(() => {
     if (!userId) return;
+    const cached = getCachedCloudProjectSummaries(userId);
+    if (cached) {
+      setProjects(cached);
+      setIsLoading(false);
+      return;
+    }
     let stale = false;
     setIsLoading(true);
     getUserCloudProjectSummaries(userId).then(({ data, error }) => {
@@ -55,10 +67,26 @@ export function ProjectsLibrary() {
     };
   }, [userId]);
 
-  const totalPages = Math.max(1, Math.ceil(projects.length / PAGE_SIZE));
+  const filteredProjects = searchQuery.trim()
+    ? projects.filter((project) =>
+        project.projectName.toLowerCase().includes(searchQuery.trim().toLowerCase())
+      )
+    : projects;
+
+  const totalPages = Math.max(1, Math.ceil(filteredProjects.length / pageSize));
   const currentPage = Math.min(page, totalPages);
-  const pageStart = (currentPage - 1) * PAGE_SIZE;
-  const visibleProjects = projects.slice(pageStart, pageStart + PAGE_SIZE);
+  const pageStart = (currentPage - 1) * pageSize;
+  const visibleProjects = filteredProjects.slice(pageStart, pageStart + pageSize);
+
+  const handlePageSizeChange = (value: string) => {
+    setPageSize(Number(value));
+    setPage(1);
+  };
+
+  const handleSearchChange = (value: string) => {
+    setSearchQuery(value);
+    setPage(1);
+  };
 
   useEffect(() => {
     if (page > totalPages) setPage(totalPages);
@@ -179,7 +207,24 @@ export function ProjectsLibrary() {
         </div>
       ) : (
         <>
-          <ul className="space-y-3">
+          <div className="relative mb-4">
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              type="search"
+              placeholder="Search projects by name..."
+              value={searchQuery}
+              onChange={(event) => handleSearchChange(event.target.value)}
+              className="h-10 pl-9"
+              aria-label="Search projects"
+            />
+          </div>
+
+          {filteredProjects.length === 0 ? (
+            <p className="py-16 text-center text-sm text-muted-foreground">
+              No projects match &quot;{searchQuery.trim()}&quot;.
+            </p>
+          ) : (
+            <ul className="space-y-3">
             {visibleProjects.map((project) => (
               <ProjectRow
                 key={project.id}
@@ -191,35 +236,47 @@ export function ProjectsLibrary() {
               />
             ))}
           </ul>
-
-          {totalPages > 1 && (
-            <div className="mt-6 flex flex-col items-center justify-between gap-3 border-t pt-4 text-sm text-muted-foreground sm:flex-row">
-              <span>
-                Showing {pageStart + 1}-{Math.min(pageStart + PAGE_SIZE, projects.length)} of {projects.length} projects
-              </span>
-              <div className="flex items-center gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={currentPage === 1}
-                  onClick={() => setPage((previous) => Math.max(1, previous - 1))}
-                >
-                  <ChevronLeft className="mr-1 h-4 w-4" />
-                  Previous
-                </Button>
-                <span className="min-w-[92px] text-center">Page {currentPage} of {totalPages}</span>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={currentPage === totalPages}
-                  onClick={() => setPage((previous) => Math.min(totalPages, previous + 1))}
-                >
-                  Next
-                  <ChevronRight className="ml-1 h-4 w-4" />
-                </Button>
-              </div>
-            </div>
           )}
+
+          <div className="mt-6 flex flex-col items-center justify-between gap-3 border-t pt-4 text-sm text-muted-foreground sm:flex-row">
+            <span>
+              Showing {filteredProjects.length === 0 ? 0 : pageStart + 1}-{Math.min(pageStart + pageSize, filteredProjects.length)} of {filteredProjects.length} projects
+            </span>
+            <div className="flex items-center gap-2">
+              <span className="whitespace-nowrap">Rows per page</span>
+              <Select value={String(pageSize)} onValueChange={handlePageSizeChange}>
+                <SelectTrigger className="h-8 w-[72px]" aria-label="Rows per page">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {PAGE_SIZE_OPTIONS.map((option) => (
+                    <SelectItem key={option} value={String(option)}>
+                      {option}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={currentPage === 1}
+                onClick={() => setPage((previous) => Math.max(1, previous - 1))}
+              >
+                <ChevronLeft className="mr-1 h-4 w-4" />
+                Previous
+              </Button>
+              <span className="min-w-[92px] text-center">Page {currentPage} of {totalPages}</span>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={currentPage === totalPages}
+                onClick={() => setPage((previous) => Math.min(totalPages, previous + 1))}
+              >
+                Next
+                <ChevronRight className="ml-1 h-4 w-4" />
+              </Button>
+            </div>
+          </div>
         </>
       )}
     </div>

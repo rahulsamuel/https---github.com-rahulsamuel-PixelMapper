@@ -16,7 +16,7 @@ interface AuthContextType {
   isAdmin: boolean;
   loading: boolean;
   signUp: (email: string, password: string, fullName?: string, company?: string) => Promise<{ error: string | null; needsVerification?: boolean }>;
-  signIn: (email: string, password: string) => Promise<{ error: string | null; isAdmin?: boolean; needsVerification?: boolean }>;
+  signIn: (email: string, password: string) => Promise<{ error: string | null; isAdmin?: boolean; needsVerification?: boolean; userId?: string | null }>;
   requestPasswordReset: (email: string, captchaToken: string) => Promise<{ error: string | null }>;
   updatePassword: (password: string) => Promise<{ error: string | null }>;
   signOut: () => Promise<void>;
@@ -100,7 +100,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       router.push('/projects');
       return { error: null, needsVerification: false };
     } catch {
-      return { error: "An unexpected error occurred" };
+      return { error: "An unexpected error occurred", userId: null };
     }
   };
 
@@ -109,12 +109,12 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       const { data, error } = await supabase.auth.signInWithPassword({ email, password });
       if (error) {
         if (error.message.toLowerCase().includes('email not confirmed')) {
-          return { error: null, needsVerification: true };
+          return { error: null, needsVerification: true, userId: null };
         }
         if (error.message.includes('timeout') || error.message.includes('504') || error.message.includes('Gateway')) {
-          return { error: "The server is taking too long to respond. Please try again in a moment." };
+          return { error: "The server is taking too long to respond. Please try again in a moment.", userId: null };
         }
-        return { error: error.message };
+        return { error: error.message, userId: null };
       }
       if (data.user && data.session) {
         const metadata = data.user.user_metadata ?? {};
@@ -130,15 +130,15 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         const admin = sessionIsAdmin(data.session);
         setUser({ id: data.user.id, email: data.user.email! });
         setIsAdmin(admin);
-        return { error: null, isAdmin: admin };
+        return { error: null, isAdmin: admin, userId: data.user.id };
       }
-      return { error: null, isAdmin: false };
+      return { error: null, isAdmin: false, userId: null };
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       if (msg.includes('timeout') || msg.includes('504') || msg.includes('fetch')) {
-        return { error: "Network error — the server is slow to respond. Please try again." };
+        return { error: "Network error — the server is slow to respond. Please try again.", userId: null };
       }
-      return { error: "An unexpected error occurred. Please try again." };
+      return { error: "An unexpected error occurred. Please try again.", userId: null };
     }
   };
 
@@ -151,7 +151,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       if (error) return { error: error.message };
       return { error: null };
     } catch {
-      return { error: "An unexpected error occurred. Please try again." };
+      return { error: "An unexpected error occurred. Please try again.", userId: null };
     }
   };
 
@@ -161,7 +161,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       if (error) return { error: error.message };
       return { error: null };
     } catch {
-      return { error: "An unexpected error occurred. Please try again." };
+      return { error: "An unexpected error occurred. Please try again.", userId: null };
     }
   };
 

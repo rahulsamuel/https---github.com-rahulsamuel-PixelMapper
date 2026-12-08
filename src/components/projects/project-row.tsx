@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronDown, Copy, FolderOpen, Loader2, Trash2 } from "lucide-react";
+import { ChevronDown, Copy, Download, FolderOpen, Loader2, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   AlertDialog,
@@ -16,6 +16,8 @@ import {
 import { formatDateTime } from "@/components/pixel-mapper/project-versions-dialog";
 import { ProjectHistoryList } from "@/components/projects/project-history-list";
 import type { CloudProjectSummary } from "@/lib/cloud-projects";
+import { buildProjectExport, downloadProjectExport } from "@/lib/project-export";
+import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 
 interface ProjectRowProps {
@@ -33,6 +35,25 @@ export function ProjectRow({ project, isCurrent, onLoad, onClone, onDelete }: Pr
   const [isCloning, setIsCloning] = useState(false);
   const [isLoadingProject, setIsLoadingProject] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
+  const { toast } = useToast();
+
+  const handleExport = async () => {
+    setIsExporting(true);
+    const { data, error } = await buildProjectExport(project.id);
+    if (!data) {
+      toast({
+        title: "Export Failed",
+        description: error ?? "Could not export this project. Please try again.",
+        variant: "destructive",
+      });
+      setIsExporting(false);
+      return;
+    }
+    downloadProjectExport(data, project.projectName);
+    toast({ title: "Project Exported", description: `A backup file of "${project.projectName}" was downloaded.` });
+    setIsExporting(false);
+  };
 
   const handleClone = async () => {
     setIsCloning(true);
@@ -84,6 +105,16 @@ export function ProjectRow({ project, isCurrent, onLoad, onClone, onDelete }: Pr
             <ChevronDown
               className={cn("h-3.5 w-3.5 transition-transform duration-200", isExpanded && "rotate-180")}
             />
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-8 gap-1.5 px-3"
+            disabled={isExporting}
+            onClick={handleExport}
+          >
+            {isExporting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
+            Export
           </Button>
           <Button
             variant="outline"

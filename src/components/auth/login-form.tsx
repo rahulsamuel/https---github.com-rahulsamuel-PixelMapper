@@ -11,6 +11,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Eye, EyeOff, Loader2, Mail, Lock, User, Building2, ArrowRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { getSafeNextPath } from '@/lib/safe-redirect';
+import { getUserCloudProjectSummaries } from '@/lib/cloud-projects';
 import { DISPOSABLE_EMAIL_MESSAGE, isDisposableEmail } from '@/lib/validation/disposable-email';
 import { emailField, plainText } from '@/lib/validation/fields';
 import { z } from 'zod';
@@ -39,6 +40,7 @@ const signUpSchema = z
 export function LoginForm() {
   const [mode, setMode] = useState<'login' | 'signup'>('login');
   const [isLoading, setIsLoading] = useState(false);
+  const [isPreparingWorkspace, setIsPreparingWorkspace] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
 
@@ -89,6 +91,10 @@ export function LoginForm() {
       } else if (result.needsVerification) {
         router.push(`/verify-email?email=${encodeURIComponent(parsed.data.email)}`);
       } else {
+        setIsPreparingWorkspace(true);
+        const minDelay = new Promise<void>((resolve) => setTimeout(resolve, 2000));
+        await getUserCloudProjectSummaries(result.userId!);
+        await minDelay;
         router.push(getSafeNextPath(window.location.search) ?? '/projects');
       }
     }
@@ -103,6 +109,13 @@ export function LoginForm() {
   };
 
   return (
+    <>
+      {isPreparingWorkspace && (
+        <div className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-3 bg-background/95">
+          <Loader2 className="h-8 w-8 animate-spin text-primary" />
+          <p className="text-sm text-muted-foreground">Preparing your workspace...</p>
+        </div>
+      )}
     <div className="rounded-2xl border border-border/60 bg-card/60 backdrop-blur-sm p-8 shadow-xl shadow-black/10 space-y-6">
       {/* Header */}
       <div className="space-y-1">
@@ -276,5 +289,6 @@ export function LoginForm() {
         </button>
       </div>
     </div>
+    </>
   );
 }
