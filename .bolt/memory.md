@@ -30,6 +30,7 @@
 - **Equipment selection + collapsible right properties panel**: click selects (accent outline, independent per front/rear/bay); panel shows preview, name, model/description, type, RU size, power, side, bay, IP; editable name and IP; remove has confirmation; panel updates live.
 - **PNG export labels**: downloaded PNGs always show equipment name and IP; label must not obscure faceplate, readable at 1U, works in color and B&W.
 - **Equipment library sidebar**: groups items under colored category headings with clickable filter chips, driven by managed categories; category colors are not editable per item.
+- **Post-login landing (implemented)**: every signed-in user, including admins, lands on the **Projects** tab. Applied across all entry points (login, signup, email verification, password reset). Deep links to specific pages still take precedence.
 
 ## Decisions, constraints & rationale
 
@@ -44,7 +45,8 @@
 - **IP address is per placed equipment item** (confirmed): entered in properties panel, not the library.
 - **PNG export must display name and IP** for every equipment item; saved rack data preserves names/IPs through save/reload and export.
 - **Equipment image proportions**: fix crop ratio at upload time (RU-aware) rather than stretching in the rack.
-- **Equipment categories (implemented, confirmed)**: six starter categories seeded (Processor, Power, Network, Utility, Media, Other); admin can add, rename, and recolor categories; renaming/recoloring updates all items in the category. Unique category colors enforced both in the form **and at the database level** (case-insensitive) — a color used by one category is rejected for another. Category deletion prevented while equipment uses it; equipment is moved by editing the item and picking a new category (color follows). All 42 existing equipment items auto-mapped to matching categories; old type labels kept as display fallback for saved rack drawings. Category/equipment DB writes restricted to admins (RLS tightened from public writes). Existing equipment keeps its old field for compatibility.
+- **Equipment categories (implemented, confirmed)**: six starter categories seeded (Processor, Power, Network, Utility, Media, Other); admin can add, rename, and recolor categories; renaming/recoloring updates all items in the category. Unique category colors enforced both in the form **and at the database level** (case-insensitive). Category deletion prevented while equipment uses it; equipment is moved by editing the item and picking a new category. All 42 existing equipment items auto-mapped; old type labels kept as display fallback for saved rack drawings. Category/equipment DB writes restricted to admins (RLS tightened). Existing equipment keeps its old field for compatibility.
+- **Login redirect (implemented)**: post-login redirect previously differed by role (regular users → Pixel Map, admins → admin tracking); now uniformly points to Projects across login form, login page, and auth-flow helpers. Preserves redirect-to-intended-page behavior when signing in from a deep link.
 
 ## Open questions & assumptions
 
