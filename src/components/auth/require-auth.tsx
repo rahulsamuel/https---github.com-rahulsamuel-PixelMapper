@@ -16,7 +16,7 @@ export function RequireAuth({ children, adminOnly = false }: { children: ReactNo
       const next = window.location.pathname + window.location.search;
       router.replace(`/login?next=${encodeURIComponent(next)}`);
     } else {
-      router.replace('/app');
+      router.replace('/projects');
     }
   }, [loading, allowed, user, router]);
 

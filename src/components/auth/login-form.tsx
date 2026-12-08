@@ -89,7 +89,7 @@ export function LoginForm() {
       } else if (result.needsVerification) {
         router.push(`/verify-email?email=${encodeURIComponent(parsed.data.email)}`);
       } else {
-        router.push(getSafeNextPath(window.location.search) ?? (result.isAdmin ? '/admin/tracking' : '/app'));
+        router.push(getSafeNextPath(window.location.search) ?? '/projects');
       }
     }
 

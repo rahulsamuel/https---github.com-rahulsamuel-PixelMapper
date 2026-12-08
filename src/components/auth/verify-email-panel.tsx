@@ -18,7 +18,7 @@ export function VerifyEmailPanel({ email }: { email: string | null }) {
       if (error) {
         toast({ title: 'Could not check status', description: error.message, variant: 'destructive' });
       } else if (session?.user?.email_confirmed_at) {
-        window.location.assign('/app');
+        window.location.assign('/projects');
         return;
       } else {
         toast({
@@ -39,7 +39,7 @@ export function VerifyEmailPanel({ email }: { email: string | null }) {
       const { error } = await supabase.auth.resend({
         type: 'signup',
         email,
-        options: { emailRedirectTo: `${window.location.origin}/app` },
+        options: { emailRedirectTo: `${window.location.origin}/projects` },
       });
       if (error) {
         toast({ title: 'Could not resend email', description: error.message, variant: 'destructive' });

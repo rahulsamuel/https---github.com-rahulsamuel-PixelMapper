@@ -14,7 +14,7 @@ export default function LoginPage() {
 
   useEffect(() => {
     if (!loading && user) {
-      router.replace(getSafeNextPath(window.location.search) ?? (isAdmin ? '/admin/tracking' : '/app'));
+      router.replace(getSafeNextPath(window.location.search) ?? '/projects');
     }
   }, [user, isAdmin, loading, router]);
 

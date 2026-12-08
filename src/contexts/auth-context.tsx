@@ -84,7 +84,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         password,
         options: {
           data: { full_name: fullName ?? '', company: company ?? '' },
-          emailRedirectTo: `${window.location.origin}/app`,
+          emailRedirectTo: `${window.location.origin}/projects`,
         },
       });
       if (error) return { error: error.message };
@@ -97,7 +97,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
           company: company ?? null,
         });
       }
-      router.push('/app');
+      router.push('/projects');
       return { error: null, needsVerification: false };
     } catch {
       return { error: "An unexpected error occurred" };

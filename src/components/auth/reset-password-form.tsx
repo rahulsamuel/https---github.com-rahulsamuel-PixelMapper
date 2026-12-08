@@ -63,7 +63,7 @@ export function ResetPasswordForm() {
       return;
     }
     toast({ title: 'Password updated', description: 'You are signed in with your new password.' });
-    router.replace('/app');
+    router.replace('/projects');
   };
 
   return (
