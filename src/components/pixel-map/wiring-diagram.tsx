@@ -564,9 +564,10 @@ export function WiringDiagram({
       const badgeSize = kind === 'data' ? dataLabelSize : powerLabelSize;
       const background = kind === 'data' ? dataLabelColor : powerLabelColor;
       const foreground = kind === 'data' ? dataLabelTextColor : powerLabelTextColor;
+      const isCompactLabel = label.trim().length <= 3;
       const fontSize = Math.max(8, badgeSize * 0.4);
       ctx.font = `bold ${fontSize}px sans-serif`;
-      const width = Math.max(badgeSize, ctx.measureText(label).width + badgeSize * 0.7);
+      const width = isCompactLabel ? badgeSize : Math.max(badgeSize, ctx.measureText(label).width + badgeSize * 0.7);
       const height = badgeSize;
       const left = center.cx - width / 2;
       const top = center.cy - height / 2;
@@ -650,8 +651,10 @@ export function WiringDiagram({
     };
 
     for (const path of freehandPaths) {
+      const isVisible = path.kind === 'data' ? showDataLayer : showPowerLayer;
+      if (!isVisible) continue;
       const isHighlighted = highlightedFreehandPathIds.includes(path.id);
-      drawPath(path.tileIds, path.kind, isHighlighted, path.backupLabel || path.label, isHighlighted);
+      drawPath(path.tileIds, path.kind, isHighlighted, path.label, isHighlighted);
     }
     if (drawingFreehandPath && drawingFreehandKind) {
       drawPath(drawingFreehandPath, drawingFreehandKind, true, undefined, true);
@@ -659,7 +662,7 @@ export function WiringDiagram({
   }, [
     tiles, freehandPaths, highlightedFreehandPathIds, drawingFreehandPath, drawingFreehandKind,
     freehandIndexById, visualTileCoordinates, rowData, colData, isWiringMirrored,
-    totalGridPixelWidth, totalGridPixelHeight, getTileCenter, dataLabelColor, powerLabelColor,
+    totalGridPixelWidth, totalGridPixelHeight, getTileCenter, showDataLayer, showPowerLayer, dataLabelColor, powerLabelColor,
     dataLabelTextColor, powerLabelTextColor, dataLabelSize, powerLabelSize,
     arrowGap, powerArrowGap, arrowheadSize, powerArrowheadSize, arrowheadLength, powerArrowheadLength,
   ]);

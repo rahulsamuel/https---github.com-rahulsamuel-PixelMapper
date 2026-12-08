@@ -3959,8 +3959,9 @@ const handleRightHalfTileChange = (add: boolean) => {
       const size = kind === 'data' ? screen.dataLabelSize : screen.powerLabelSize;
       const background = kind === 'data' ? screen.dataLabelColor : screen.powerLabelColor;
       const foreground = kind === 'data' ? screen.dataLabelTextColor : screen.powerLabelTextColor;
+      const isCompactLabel = label.trim().length <= 3;
       ctx.font = `bold ${Math.max(8, size * 0.4)}px sans-serif`;
-      const width = Math.max(size, ctx.measureText(label).width + size * 0.7);
+      const width = isCompactLabel ? size : Math.max(size, ctx.measureText(label).width + size * 0.7);
       ctx.fillStyle = background;
       ctx.beginPath();
       ctx.roundRect(center.cx - width / 2, center.cy - size / 2, width, size, size / 2);
@@ -3983,7 +3984,7 @@ const handleRightHalfTileChange = (add: boolean) => {
         drawArrow(start.cx, start.cy, end.cx, end.cy, color, gap, size, length);
       }
       const firstCenter = path.tileIds.map(getFreehandCenter).find((center): center is { cx: number; cy: number } => center !== null);
-      if (firstCenter) drawFreehandLabel(path.backupLabel || path.label, path.kind, firstCenter);
+      if (firstCenter) drawFreehandLabel(path.label, path.kind, firstCenter);
     }
     
     return canvas;
