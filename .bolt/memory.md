@@ -37,7 +37,9 @@
 - **Login spinner (implemented)**: full-screen spinner on the login screen while projects prefetch; navigation after minimum 2 seconds and fetch complete.
 - **Projects list (implemented)**: always-visible name search; rows-per-page selector (5/10/20, default 5, resets to page 1 on change); "Showing X-Y of Z" reflects filtered list.
 - **Freehand wiring preview (implemented)**: each power circuit row shows watts plus amps at 120 V and 208 V (e.g. "480 W · 4.0 A @ 120 V · 2.3 A @ 208 V"); screen total matches for feeder sizing at either voltage. Selecting two or more rows of the same kind (all data or all power) reveals a "Combine" bar; confirming with a name merges segments into one line (tiles joined in drawing order, duplicates dropped, one backup label carries over). Clicking rows toggles grid highlighting.
-- **Wiring badges (implemented)**: short labels (A1, B1, P1) render as perfect circles; longer labels stay as readable pills. Canvas must show the **primary/main label** (e.g. A1); the backup label (e.g. B1) appears only in the preview, not on the drawing.
+- **Wiring badges (implemented)**: short labels (A1, B1, P1) render as perfect circles; longer labels stay as readable pills. Canvas shows the **primary/main label** (e.g. A1); backup label (e.g. B1) appears only in preview, not on the drawing.
+- **Backup badge placement (implemented)**: for freehand lines, the main badge sits on the first tile and the backup badge on the **last tile** of the chain, matching normal wiring patterns; both included in exports.
+- **Label edit dialog (implemented)**: the pencil icon opens an in-app modal (replacing the old browser prompt) for editing line labels — data lines have separate main and backup fields; power circuits have a single circuit-label field.
 - **Projects list caching**: revisits can show cached data (instant tab return); list refetches on sign-in.
 
 ## Decisions, constraints & rationale
@@ -54,6 +56,4 @@
 - **Equipment image proportions**: fix crop ratio at upload time (RU-aware) rather than stretching in the rack.
 - **Equipment categories (implemented, confirmed)**: six starter categories seeded (Processor, Power, Network, Utility, Media, Other); admin can add, rename, and recolor; renaming/recoloring updates all items. Unique category colors enforced in form **and at DB level** (case-insensitive). Category deletion prevented while in use. All 42 existing items auto-mapped; old type labels kept as display fallback. Category/equipment DB writes restricted to admins (RLS tightened).
 - **Export project (implemented)**: full JSON backup per project, re-importable, covering pixel map, signal flow, rack drawings, LED calculator, Power & Data, and all saved tabs. Known limitation: uploaded images (logo, section screenshots) live in file storage and are not bundled.
-- **Power load calculation (resolved)**: use **maximum watts per tile**, not average — power circuits must be sized for worst-case draw (full-white content); average under-builds circuits and can trip breakers. Average display (or side-by-side) offered as an alternative if wanted.
-- **Merged wiring lines (implemented)**: segments stored the same way as single-drag lines, so save/load and export of merged lines work automatically.
-- **Login spinner (resolved)**: spinner stays on …
+- **Power load calculation (resolved)**: …
