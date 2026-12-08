@@ -58,8 +58,17 @@ export interface FreehandPath {
   kind: 'data' | 'power';
   label: string;
   backupLabel?: string;
+  color?: string;
   tileIds: number[];
 }
+
+// Palette cycled per drawn line so each data line / power circuit gets a
+// distinct stroke color; index by the count of existing paths of that kind.
+export const FREEHAND_DATA_COLORS = ['#3b82f6', '#06b6d4', '#8b5cf6', '#10b981', '#ec4899', '#6366f1'] as const;
+export const FREEHAND_POWER_COLORS = ['#f59e0b', '#ef4444', '#f97316', '#eab308', '#84cc16', '#f43f5e'] as const;
+
+export const freehandDefaultColor = (kind: 'data' | 'power', existingCount: number): string =>
+  (kind === 'data' ? FREEHAND_DATA_COLORS : FREEHAND_POWER_COLORS)[existingCount % (kind === 'data' ? FREEHAND_DATA_COLORS : FREEHAND_POWER_COLORS).length];
 export type LabelFormat = 'none' | 'sequential' | 'row-col' | 'dmx-style' | 'row-letter-col-number';
 export type LabelPosition = 'top-left' | 'top-right' | 'top-center' | 'center' | 'bottom-left' | 'bottom-right' | 'bottom-center';
 export type LabelColorMode = 'single' | 'auto';
@@ -446,7 +455,7 @@ export interface PixelMapState extends Omit<Screen, 'id' | 'name' | 'zoomLevels'
   handleGridMouseUp: () => void;
   freehandPaths: FreehandPath[];
   addFreehandPath: (kind: 'data' | 'power', label: string, tileIds: number[], backupLabel?: string) => void;
-  updateFreehandPath: (id: string, updates: Partial<Pick<FreehandPath, 'label' | 'backupLabel' | 'tileIds'>>) => void;
+  updateFreehandPath: (id: string, updates: Partial<Pick<FreehandPath, 'label' | 'backupLabel' | 'color' | 'tileIds'>>) => void;
   removeFreehandPath: (id: string) => void;
   clearFreehandPaths: (kind?: 'data' | 'power') => void;
   drawingFreehandPath: number[] | null;

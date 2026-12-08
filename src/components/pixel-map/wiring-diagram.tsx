@@ -582,7 +582,7 @@ export function WiringDiagram({
       ctx.textAlign = 'left';
     };
 
-    const drawPath = (tileIds: number[], kind: 'data' | 'power', isHighlighted: boolean, label?: string, backupLabel?: string, showSelection = false) => {
+    const drawPath = (tileIds: number[], kind: 'data' | 'power', isHighlighted: boolean, label?: string, backupLabel?: string, showSelection = false, pathColor?: string) => {
       const rgb = kind === 'data' ? '59,130,246' : '234,179,8';
       if (showSelection) {
         for (const tileId of tileIds) {
@@ -601,7 +601,7 @@ export function WiringDiagram({
         }
       }
 
-      const arrowColor = kind === 'data' ? dataLabelColor : powerLabelColor;
+      const arrowColor = pathColor ?? (kind === 'data' ? dataLabelColor : powerLabelColor);
       const configuredGap = kind === 'data' ? arrowGap : powerArrowGap;
       const configuredSize = kind === 'data' ? arrowheadSize : powerArrowheadSize;
       const configuredLength = kind === 'data' ? arrowheadLength : powerArrowheadLength;
@@ -656,14 +656,14 @@ export function WiringDiagram({
         if (kind === 'data' && backupLabel && backupCenter) {
           if (lastIndex === firstIndex) {
             const offset = (dataLabelSize + 4) / 2;
-            drawLabelBadge(label, kind, { cx: center.cx - offset, cy: center.cy });
+            drawLabelBadge(label, kind, { cx: center.cx - offset, cy: center.cy }, pathColor);
             drawLabelBadge(backupLabel, kind, { cx: center.cx + offset, cy: center.cy }, backupDataPortColor);
           } else {
-            drawLabelBadge(label, kind, center);
+            drawLabelBadge(label, kind, center, pathColor);
             drawLabelBadge(backupLabel, kind, backupCenter, backupDataPortColor);
           }
         } else {
-          drawLabelBadge(label, kind, center);
+          drawLabelBadge(label, kind, center, pathColor);
         }
       }
     };
@@ -672,7 +672,7 @@ export function WiringDiagram({
       const isVisible = path.kind === 'data' ? showDataLayer : showPowerLayer;
       if (!isVisible) continue;
       const isHighlighted = highlightedFreehandPathIds.includes(path.id);
-      drawPath(path.tileIds, path.kind, isHighlighted, path.label, path.backupLabel, isHighlighted);
+      drawPath(path.tileIds, path.kind, isHighlighted, path.label, path.backupLabel, isHighlighted, path.color);
     }
     if (drawingFreehandPath && drawingFreehandKind) {
       drawPath(drawingFreehandPath, drawingFreehandKind, true, undefined, undefined, true);

@@ -12,10 +12,21 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Zap, GitBranch, Trash2, Pencil, GripVertical, Link2 } from "lucide-react";
 import { usePixelMap } from "@/contexts/pixel-map-context";
+import { freehandDefaultColor } from "@/contexts/pixel-map-types";
 import type { FreehandPath, LedProduct as ContextLedProduct } from "@/contexts/pixel-map-types";
 
 interface PathLoad {
@@ -121,11 +132,14 @@ export function WiringLoadPreview() {
   const [editingPath, setEditingPath] = useState<FreehandPath | null>(null);
   const [editLabel, setEditLabel] = useState('');
   const [editBackupLabel, setEditBackupLabel] = useState('');
+  const [editColor, setEditColor] = useState('#3b82f6');
+  const [deletingPath, setDeletingPath] = useState<FreehandPath | null>(null);
 
   const openEditDialog = (path: FreehandPath) => {
     setEditingPath(path);
     setEditLabel(path.label);
     setEditBackupLabel(path.backupLabel ?? '');
+    setEditColor(path.color ?? freehandDefaultColor(path.kind, 0));
   };
 
   const closeEditDialog = () => setEditingPath(null);
@@ -137,6 +151,7 @@ export function WiringLoadPreview() {
     updateFreehandPath(editingPath.id, {
       label,
       backupLabel: editingPath.kind === 'data' ? editBackupLabel.trim() || undefined : undefined,
+      color: editColor,
     });
     closeEditDialog();
   };
@@ -170,6 +185,11 @@ export function WiringLoadPreview() {
         onClick={() => setHighlightedFreehandPathIds(ids => ids.includes(load.path.id) ? ids.filter(id => id !== load.path.id) : [...ids, load.path.id])}
       >
         <GripVertical className="size-3.5 text-muted-foreground shrink-0" />
+        <span
+          className="size-3 rounded-full border border-black/20 shrink-0"
+          style={{ backgroundColor: load.path.color ?? (load.path.kind === 'data' ? '#3b82f6' : '#f59e0b') }}
+          aria-hidden="true"
+        />
         <Badge variant="outline" className={`shrink-0 font-medium ${TILE_KIND_COLORS[load.path.kind]}`}>
           {load.path.label}
         </Badge>
@@ -200,7 +220,7 @@ export function WiringLoadPreview() {
             variant="ghost"
             size="icon"
             className="size-7 text-destructive hover:text-destructive"
-            onClick={(e) => { e.stopPropagation(); if (window.confirm(`Remove ${load.path.label}?`)) removeFreehandPath(load.path.id); }}
+            onClick={(e) => { e.stopPropagation(); setDeletingPath(load.path); }}
           >
             <Trash2 className="size-3.5" />
           </Button>
@@ -309,6 +329,21 @@ export function WiringLoadPreview() {
                 />
               </div>
             )}
+            <div className="space-y-2">
+              <Label htmlFor="edit-freehand-color">Line color</Label>
+              <div className="flex items-center gap-2">
+                <input
+                  id="edit-freehand-color"
+                  type="color"
+                  value={editColor}
+                  onChange={(event) => setEditColor(event.target.value)}
+                  className="h-8 w-10 cursor-pointer rounded border border-input bg-transparent p-0.5"
+                />
+                <span className="text-sm text-muted-foreground">
+                  Used for the arrow line and its label badge on the wiring diagram.
+                </span>
+              </div>
+            </div>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={closeEditDialog}>Cancel</Button>
@@ -316,6 +351,30 @@ export function WiringLoadPreview() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      <AlertDialog open={deletingPath !== null} onOpenChange={(open) => { if (!open) setDeletingPath(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Remove {deletingPath?.kind === 'data' ? 'data line' : 'power circuit'}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {deletingPath
+                ? `"${deletingPath.label}" will be removed from the wiring diagram along with its labels. This cannot be undone.`
+                : 'This line will be removed from the wiring diagram.'}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-white hover:bg-destructive/90"
+              onClick={() => {
+                if (deletingPath) removeFreehandPath(deletingPath.id);
+                setDeletingPath(null);
+              }}
+            >
+              Delete line
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Card>
   );
 }

@@ -32,6 +32,7 @@ import type {
   FiberBoxEntry, ScreenDevice, CableRun, GearConfig, ProjectData, PixelMapState, WiringGroup,
   FreehandPath,
 } from "./pixel-map-types";
+import { freehandDefaultColor } from "./pixel-map-types";
 
 import { computeGridLayout, hitTestTile } from "@/components/pixel-map/canvas-grid-renderer";
 import { formatFractionalInch, trackEvent, repositionDefaultLogo, createNewScreen } from "./pixel-map-helpers";
@@ -1603,13 +1604,17 @@ const handleRightHalfTileChange = (add: boolean) => {
   const pendingFreehandPathRef = useRef<{ kind: 'data' | 'power'; tileIds: number[] } | null>(null);
 
   const addFreehandPath = useCallback((kind: 'data' | 'power', label: string, tileIds: number[], backupLabel?: string) => {
-    updateCurrentScreen(screen => ({
-      ...screen,
-      freehandPaths: [...(screen.freehandPaths ?? []), { id: crypto.randomUUID(), kind, label, backupLabel, tileIds }],
-    }));
+    updateCurrentScreen(screen => {
+      const existing = screen.freehandPaths ?? [];
+      const color = freehandDefaultColor(kind, existing.filter(p => p.kind === kind).length);
+      return {
+        ...screen,
+        freehandPaths: [...existing, { id: crypto.randomUUID(), kind, label, backupLabel, color, tileIds }],
+      };
+    });
   }, [updateCurrentScreen]);
 
-  const updateFreehandPath = useCallback((id: string, updates: Partial<Pick<FreehandPath, 'label' | 'backupLabel' | 'tileIds'>>) => {
+  const updateFreehandPath = useCallback((id: string, updates: Partial<Pick<FreehandPath, 'label' | 'backupLabel' | 'color' | 'tileIds'>>) => {
     updateCurrentScreen(screen => ({
       ...screen,
       freehandPaths: (screen.freehandPaths ?? []).map(p => p.id === id ? { ...p, ...updates } : p),
@@ -3973,7 +3978,7 @@ const handleRightHalfTileChange = (add: boolean) => {
     };
 
     for (const path of screen.freehandPaths ?? []) {
-      const color = path.kind === 'data' ? screen.dataLabelColor : screen.powerLabelColor;
+      const color = path.color ?? (path.kind === 'data' ? screen.dataLabelColor : screen.powerLabelColor);
       const gap = path.kind === 'data' ? screen.arrowGap : screen.powerArrowGap;
       const size = path.kind === 'data' ? screen.arrowheadSize : screen.powerArrowheadSize;
       const length = path.kind === 'data' ? screen.arrowheadLength : screen.powerArrowheadLength;
@@ -3993,14 +3998,14 @@ const handleRightHalfTileChange = (add: boolean) => {
         if (path.kind === 'data' && path.backupLabel && lastCenter) {
           if (lastCenter.cx === firstCenter.cx && lastCenter.cy === firstCenter.cy) {
             const offset = (screen.dataLabelSize + 4) / 2;
-            drawFreehandLabel(path.label, path.kind, { cx: firstCenter.cx - offset, cy: firstCenter.cy });
+            drawFreehandLabel(path.label, path.kind, { cx: firstCenter.cx - offset, cy: firstCenter.cy }, path.color);
             drawFreehandLabel(path.backupLabel, path.kind, { cx: firstCenter.cx + offset, cy: firstCenter.cy }, screen.backupDataPortColor);
           } else {
-            drawFreehandLabel(path.label, path.kind, firstCenter);
+            drawFreehandLabel(path.label, path.kind, firstCenter, path.color);
             drawFreehandLabel(path.backupLabel, path.kind, lastCenter, screen.backupDataPortColor);
           }
         } else {
-          drawFreehandLabel(path.label, path.kind, firstCenter);
+          drawFreehandLabel(path.label, path.kind, firstCenter, path.color);
         }
       }
     }
