@@ -57,19 +57,19 @@ function EditToolsInner() {
         Data
       </Button>
       <Button
-        variant={!onWiringTab && activeTool === 'freehand-data' ? 'secondary' : 'outline'}
+        variant={onWiringTab && activeTool === 'freehand-data' ? 'secondary' : 'outline'}
         onClick={() => setActiveTool(activeTool === 'freehand-data' ? 'delete' : 'freehand-data')}
         size="sm"
-        disabled={onWiringTab}
+        disabled={!onWiringTab}
       >
         <Waypoints className="mr-2" />
         Data (Draw)
       </Button>
       <Button
-        variant={!onWiringTab && activeTool === 'freehand-power' ? 'secondary' : 'outline'}
+        variant={onWiringTab && activeTool === 'freehand-power' ? 'secondary' : 'outline'}
         onClick={() => setActiveTool(activeTool === 'freehand-power' ? 'delete' : 'freehand-power')}
         size="sm"
-        disabled={onWiringTab}
+        disabled={!onWiringTab}
       >
         <MousePointerSquareDashed className="mr-2" />
         Power (Draw)

@@ -67,9 +67,19 @@ export function WiringDiagram({
     sections,
     wiringData,
     handleTileClick,
+    activeTool,
+    freehandPaths,
+    highlightedFreehandPathIds,
+    drawingFreehandPath,
+    drawingFreehandKind,
+    handleFreehandMouseDown,
+    handleFreehandMouseMove,
+    handleFreehandMouseUp,
+    handleFreehandCancel,
   } = usePixelMap();
 
   const baseCanvasRef = useRef<HTMLCanvasElement>(null);
+  const freehandCanvasRef = useRef<HTMLCanvasElement>(null);
   const dataCanvasRef = useRef<HTMLCanvasElement>(null);
   const powerCanvasRef = useRef<HTMLCanvasElement>(null);
   const overlayCanvasRef = useRef<HTMLCanvasElement>(null);
@@ -516,6 +526,64 @@ export function WiringDiagram({
     showTextOverlaysInWiring, textOverlays, drawTextOverlaysOnCtx,
   ]);
 
+  // ── Freehand path overlay (drawn data/power lines) ────────────────────
+  const isFreehandMode = !readOnly && (activeTool === 'freehand-power' || activeTool === 'freehand-data');
+
+  const freehandIndexById = useMemo(() => {
+    const map = new Map<number, number>();
+    tiles.forEach((tile, index) => map.set(tile.id, index));
+    return map;
+  }, [tiles]);
+
+  useEffect(() => {
+    const canvas = freehandCanvasRef.current;
+    if (!canvas || tiles.length === 0) return;
+
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = totalGridPixelWidth;
+    const h = totalGridPixelHeight;
+
+    canvas.width = w * dpr;
+    canvas.height = h * dpr;
+    canvas.style.width = `${w}px`;
+    canvas.style.height = `${h}px`;
+
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.scale(dpr, dpr);
+    ctx.clearRect(0, 0, w, h);
+
+    const drawPath = (tileIds: number[], kind: 'data' | 'power', fillAlpha: number, lineWidth: number) => {
+      const rgb = kind === 'data' ? '59,130,246' : '234,179,8';
+      for (const tileId of tileIds) {
+        const index = freehandIndexById.get(tileId);
+        const coord = index !== undefined ? visualTileCoordinates[index] : undefined;
+        if (!coord) continue;
+        const row = rowData[coord.y];
+        const col = colData[coord.x];
+        if (!row || !col) continue;
+        const drawX = isWiringMirrored ? totalGridPixelWidth - col.xPos - col.width : col.xPos;
+        ctx.fillStyle = `rgba(${rgb},${fillAlpha})`;
+        ctx.fillRect(drawX, row.yPos, col.width, row.height);
+        ctx.strokeStyle = `rgba(${rgb},0.95)`;
+        ctx.lineWidth = lineWidth;
+        ctx.strokeRect(drawX + lineWidth / 2, row.yPos + lineWidth / 2, col.width - lineWidth, row.height - lineWidth);
+      }
+    };
+
+    for (const path of freehandPaths) {
+      const isHighlighted = highlightedFreehandPathIds.includes(path.id);
+      drawPath(path.tileIds, path.kind, isHighlighted ? 0.3 : 0.15, isHighlighted ? 3 : 2);
+    }
+    if (drawingFreehandPath && drawingFreehandKind) {
+      drawPath(drawingFreehandPath, drawingFreehandKind, 0.35, 2);
+    }
+  }, [
+    tiles, freehandPaths, highlightedFreehandPathIds, drawingFreehandPath, drawingFreehandKind,
+    freehandIndexById, visualTileCoordinates, rowData, colData, isWiringMirrored,
+    totalGridPixelWidth, totalGridPixelHeight,
+  ]);
+
   // ── Click handling ─────────────────────────────────────────────────────
   const handleCanvasClick = useCallback(    (e: React.MouseEvent<HTMLCanvasElement>) => {
       const canvas = baseCanvasRef.current;
@@ -568,12 +636,16 @@ export function WiringDiagram({
     >
       <canvas
         ref={baseCanvasRef}
-        onClick={readOnly ? undefined : handleCanvasClick}
+        onClick={readOnly || isFreehandMode ? undefined : handleCanvasClick}
+        onMouseDown={isFreehandMode ? handleFreehandMouseDown : undefined}
+        onMouseMove={isFreehandMode ? handleFreehandMouseMove : undefined}
+        onMouseUp={isFreehandMode ? handleFreehandMouseUp : undefined}
+        onMouseLeave={isFreehandMode ? handleFreehandCancel : undefined}
         style={{
           display: 'block',
           transform: `scale(${zoom})`,
           transformOrigin: 'top left',
-          cursor: readOnly ? 'default' : 'pointer',
+          cursor: readOnly ? 'default' : isFreehandMode ? 'crosshair' : 'pointer',
           imageRendering: zoom < 1 ? 'auto' : 'pixelated',
         }}
       />
@@ -599,6 +671,20 @@ export function WiringDiagram({
           top: 0,
           left: 0,
           display: layer === 'data' ? 'none' : 'block',
+          transform: `scale(${zoom})`,
+          transformOrigin: 'top left',
+          pointerEvents: 'none',
+          imageRendering: zoom < 1 ? 'auto' : 'pixelated',
+        }}
+      />
+      <canvas
+        ref={freehandCanvasRef}
+        data-wiring-type="freehand"
+        style={{
+          position: 'absolute',
+          top: 0,
+          left: 0,
+          display: 'block',
           transform: `scale(${zoom})`,
           transformOrigin: 'top left',
           pointerEvents: 'none',

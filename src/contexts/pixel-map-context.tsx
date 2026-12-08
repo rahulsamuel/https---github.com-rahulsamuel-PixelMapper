@@ -1691,13 +1691,16 @@ const handleRightHalfTileChange = (add: boolean) => {
   }, []);
 
   const handleFreehandCancel = useCallback(() => {
+    // Only abort an in-progress drag; after mouseup the path is pending in the
+    // label dialog and a stray mouseleave must not wipe it.
+    if (!freehandDragRef.current?.active) return;
     freehandDragRef.current = null;
     pendingFreehandPathRef.current = null;
     setDrawingFreehandPath(null);
   }, []);
 
   const submitFreehandLabel = useCallback((label: string, backupLabel?: string) => {
-    const path = pendingFreehandPathRef.current;
+    const path = pendingFreehandPathRef.current ?? pendingFreehandPath;
     if (path) {
       addFreehandPath(path.kind, label, path.tileIds, backupLabel);
     }
@@ -1705,7 +1708,7 @@ const handleRightHalfTileChange = (add: boolean) => {
     setPendingFreehandPath(null);
     setFreehandLabelDialogOpen(false);
     setActiveTool('label');
-  }, [addFreehandPath]);
+  }, [addFreehandPath, pendingFreehandPath]);
 
   const cancelFreehandLabel = useCallback(() => {
     pendingFreehandPathRef.current = null;

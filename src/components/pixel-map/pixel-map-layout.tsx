@@ -221,12 +221,12 @@ export function PixelMapLayout({ onlineUsers = [], onShareClick, projectSwitcher
   );
 
   const handleTabChange = (tab: string) => {
-    if (tab === 'wiring' && (activeTool === 'delete' || activeTool === 'color' || activeTool === 'freehand-power' || activeTool === 'freehand-data')) {
+    if (tab === 'wiring' && (activeTool === 'delete' || activeTool === 'color' || activeTool === 'power' || activeTool === 'data')) {
       setActiveTool('label');
-      if (activeTool === 'freehand-power' || activeTool === 'freehand-data') handleFreehandCancel();
     }
-    if (tab !== 'wiring' && (activeTool === 'power' || activeTool === 'data')) {
+    if (tab !== 'wiring' && (activeTool === 'freehand-power' || activeTool === 'freehand-data')) {
       setActiveTool('label');
+      handleFreehandCancel();
     }
     setActiveTab(tab);
   };
@@ -785,6 +785,11 @@ export function PixelMapLayout({ onlineUsers = [], onShareClick, projectSwitcher
                 <div className="inline-block" style={{ width: fullGridWidth * zoom, height: fullGridHeight * zoom }}>
                   <WiringDiagram />
                 </div>
+                {activeTab === 'wiring' && (
+                  <Suspense fallback={null}>
+                    <WiringLoadPreview />
+                  </Suspense>
+                )}
               </TabsContent>
               <TabsContent value="raster" className="mt-0 p-8">
                  <div className="inline-block" style={{ width: (rasterMapConfig?.totalWidth ?? 0) * zoom, height: (rasterMapConfig?.totalHeight ?? 0) * zoom }}>
