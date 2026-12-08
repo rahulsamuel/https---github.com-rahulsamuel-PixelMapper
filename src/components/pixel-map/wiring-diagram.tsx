@@ -79,6 +79,7 @@ export function WiringDiagram({
   } = usePixelMap();
 
   const baseCanvasRef = useRef<HTMLCanvasElement>(null);
+  const freehandHighlightCanvasRef = useRef<HTMLCanvasElement>(null);
   const freehandCanvasRef = useRef<HTMLCanvasElement>(null);
   const dataCanvasRef = useRef<HTMLCanvasElement>(null);
   const powerCanvasRef = useRef<HTMLCanvasElement>(null);
@@ -537,37 +538,66 @@ export function WiringDiagram({
 
   useEffect(() => {
     const canvas = freehandCanvasRef.current;
-    if (!canvas || tiles.length === 0) return;
+    const highlightCanvas = freehandHighlightCanvasRef.current;
+    if (!canvas || !highlightCanvas || tiles.length === 0) return;
 
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const w = totalGridPixelWidth;
     const h = totalGridPixelHeight;
-
-    canvas.width = w * dpr;
-    canvas.height = h * dpr;
-    canvas.style.width = `${w}px`;
-    canvas.style.height = `${h}px`;
+    for (const target of [canvas, highlightCanvas]) {
+      target.width = w * dpr;
+      target.height = h * dpr;
+      target.style.width = `${w}px`;
+      target.style.height = `${h}px`;
+    }
 
     const ctx = canvas.getContext('2d');
-    if (!ctx) return;
+    const highlightCtx = highlightCanvas.getContext('2d');
+    if (!ctx || !highlightCtx) return;
     ctx.scale(dpr, dpr);
+    highlightCtx.scale(dpr, dpr);
     ctx.clearRect(0, 0, w, h);
+    highlightCtx.clearRect(0, 0, w, h);
 
-    const drawPath = (tileIds: number[], kind: 'data' | 'power', fillAlpha: number, lineWidth: number, isHighlighted: boolean) => {
+    const drawLabelBadge = (label: string, kind: 'data' | 'power', center: { cx: number; cy: number }) => {
+      if (!label) return;
+      const badgeSize = kind === 'data' ? dataLabelSize : powerLabelSize;
+      const background = kind === 'data' ? dataLabelColor : powerLabelColor;
+      const foreground = kind === 'data' ? dataLabelTextColor : powerLabelTextColor;
+      const fontSize = Math.max(8, badgeSize * 0.4);
+      ctx.font = `bold ${fontSize}px sans-serif`;
+      const width = Math.max(badgeSize, ctx.measureText(label).width + badgeSize * 0.7);
+      const height = badgeSize;
+      const left = center.cx - width / 2;
+      const top = center.cy - height / 2;
+      ctx.fillStyle = background;
+      ctx.beginPath();
+      ctx.roundRect(left, top, width, height, height / 2);
+      ctx.fill();
+      ctx.fillStyle = foreground;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(label, center.cx, center.cy);
+      ctx.textAlign = 'left';
+    };
+
+    const drawPath = (tileIds: number[], kind: 'data' | 'power', isHighlighted: boolean, label?: string, showSelection = false) => {
       const rgb = kind === 'data' ? '59,130,246' : '234,179,8';
-      for (const tileId of tileIds) {
-        const index = freehandIndexById.get(tileId);
-        const coord = index !== undefined ? visualTileCoordinates[index] : undefined;
-        if (!coord) continue;
-        const row = rowData[coord.y];
-        const col = colData[coord.x];
-        if (!row || !col) continue;
-        const drawX = isWiringMirrored ? totalGridPixelWidth - col.xPos - col.width : col.xPos;
-        ctx.fillStyle = `rgba(${rgb},${fillAlpha})`;
-        ctx.fillRect(drawX, row.yPos, col.width, row.height);
-        ctx.strokeStyle = `rgba(${rgb},0.95)`;
-        ctx.lineWidth = lineWidth;
-        ctx.strokeRect(drawX + lineWidth / 2, row.yPos + lineWidth / 2, col.width - lineWidth, row.height - lineWidth);
+      if (showSelection) {
+        for (const tileId of tileIds) {
+          const index = freehandIndexById.get(tileId);
+          const coord = index !== undefined ? visualTileCoordinates[index] : undefined;
+          if (!coord) continue;
+          const row = rowData[coord.y];
+          const col = colData[coord.x];
+          if (!row || !col) continue;
+          const drawX = isWiringMirrored ? totalGridPixelWidth - col.xPos - col.width : col.xPos;
+          highlightCtx.fillStyle = `rgba(${rgb},${drawingFreehandPath ? 0.35 : 0.3})`;
+          highlightCtx.fillRect(drawX, row.yPos, col.width, row.height);
+          highlightCtx.strokeStyle = `rgba(${rgb},0.95)`;
+          highlightCtx.lineWidth = isHighlighted ? 3 : 2;
+          highlightCtx.strokeRect(drawX + highlightCtx.lineWidth / 2, row.yPos + highlightCtx.lineWidth / 2, col.width - highlightCtx.lineWidth, row.height - highlightCtx.lineWidth);
+        }
       }
 
       const arrowColor = kind === 'data' ? dataLabelColor : powerLabelColor;
@@ -611,19 +641,26 @@ export function WiringDiagram({
         ctx.closePath();
         ctx.fill();
       }
+
+      const firstIndex = tileIds.map(tileId => freehandIndexById.get(tileId)).find(index => index !== undefined);
+      if (label && firstIndex !== undefined) {
+        const center = getTileCenter(firstIndex);
+        if (center) drawLabelBadge(label, kind, center);
+      }
     };
 
     for (const path of freehandPaths) {
       const isHighlighted = highlightedFreehandPathIds.includes(path.id);
-      drawPath(path.tileIds, path.kind, isHighlighted ? 0.3 : 0.15, isHighlighted ? 3 : 2, isHighlighted);
+      drawPath(path.tileIds, path.kind, isHighlighted, path.backupLabel || path.label, isHighlighted);
     }
     if (drawingFreehandPath && drawingFreehandKind) {
-      drawPath(drawingFreehandPath, drawingFreehandKind, 0.35, 2, true);
+      drawPath(drawingFreehandPath, drawingFreehandKind, true, undefined, true);
     }
   }, [
     tiles, freehandPaths, highlightedFreehandPathIds, drawingFreehandPath, drawingFreehandKind,
     freehandIndexById, visualTileCoordinates, rowData, colData, isWiringMirrored,
     totalGridPixelWidth, totalGridPixelHeight, getTileCenter, dataLabelColor, powerLabelColor,
+    dataLabelTextColor, powerLabelTextColor, dataLabelSize, powerLabelSize,
     arrowGap, powerArrowGap, arrowheadSize, powerArrowheadSize, arrowheadLength, powerArrowheadLength,
   ]);
 
@@ -714,6 +751,20 @@ export function WiringDiagram({
           top: 0,
           left: 0,
           display: layer === 'data' ? 'none' : 'block',
+          transform: `scale(${zoom})`,
+          transformOrigin: 'top left',
+          pointerEvents: 'none',
+          imageRendering: zoom < 1 ? 'auto' : 'pixelated',
+        }}
+      />
+      <canvas
+        ref={freehandHighlightCanvasRef}
+        data-wiring-type="freehand-selection"
+        style={{
+          position: 'absolute',
+          top: 0,
+          left: 0,
+          display: 'block',
           transform: `scale(${zoom})`,
           transformOrigin: 'top left',
           pointerEvents: 'none',

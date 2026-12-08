@@ -2928,7 +2928,7 @@ const handleRightHalfTileChange = (add: boolean) => {
 
       for (const cvs of canvases) {
         const wiringType = cvs.getAttribute('data-wiring-type');
-        if (wiringType === 'overlay') continue;
+        if (wiringType === 'overlay' || wiringType === 'freehand-selection') continue;
         if (wiringType === 'data' || wiringType === 'power') {
           const shouldShow = type === 'both' || type === wiringType;
           if (!shouldShow) continue;
@@ -3937,6 +3937,54 @@ const handleRightHalfTileChange = (add: boolean) => {
             startDrawY += item.size + 5;
         });
     });
+
+    const freehandIndexById = new Map(screen.tiles.map((tile, index) => [tile.id, index]));
+    const getFreehandCenter = (tileId: number) => {
+      const index = freehandIndexById.get(tileId);
+      if (index === undefined) return null;
+      const x = index % screenEffectiveWidth;
+      const y = Math.floor(index / screenEffectiveWidth);
+      if (x < screenActiveBounds.minX || x > screenActiveBounds.maxX || y < screenActiveBounds.minY || y > screenActiveBounds.maxY) return null;
+      let centerX = 0;
+      for (let column = screenActiveBounds.minX; column < x; column++) {
+        const isHalf = (screen.leftHalfTile && column === 0) || (screen.rightHalfTile && column === screenEffectiveWidth - 1);
+        centerX += isHalf ? tileWidth / 2 : tileWidth;
+      }
+      const isHalf = (screen.leftHalfTile && x === 0) || (screen.rightHalfTile && x === screenEffectiveWidth - 1);
+      centerX += (isHalf ? tileWidth / 2 : tileWidth) / 2;
+      return { cx: centerX, cy: getTileVisualY(y) + rowData[y].height / 2 };
+    };
+
+    const drawFreehandLabel = (label: string, kind: 'data' | 'power', center: { cx: number; cy: number }) => {
+      const size = kind === 'data' ? screen.dataLabelSize : screen.powerLabelSize;
+      const background = kind === 'data' ? screen.dataLabelColor : screen.powerLabelColor;
+      const foreground = kind === 'data' ? screen.dataLabelTextColor : screen.powerLabelTextColor;
+      ctx.font = `bold ${Math.max(8, size * 0.4)}px sans-serif`;
+      const width = Math.max(size, ctx.measureText(label).width + size * 0.7);
+      ctx.fillStyle = background;
+      ctx.beginPath();
+      ctx.roundRect(center.cx - width / 2, center.cy - size / 2, width, size, size / 2);
+      ctx.fill();
+      ctx.fillStyle = foreground;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(label, center.cx, center.cy);
+    };
+
+    for (const path of screen.freehandPaths ?? []) {
+      const color = path.kind === 'data' ? screen.dataLabelColor : screen.powerLabelColor;
+      const gap = path.kind === 'data' ? screen.arrowGap : screen.powerArrowGap;
+      const size = path.kind === 'data' ? screen.arrowheadSize : screen.powerArrowheadSize;
+      const length = path.kind === 'data' ? screen.arrowheadLength : screen.powerArrowheadLength;
+      for (let i = 1; i < path.tileIds.length; i++) {
+        const start = getFreehandCenter(path.tileIds[i - 1]);
+        const end = getFreehandCenter(path.tileIds[i]);
+        if (!start || !end) continue;
+        drawArrow(start.cx, start.cy, end.cx, end.cy, color, gap, size, length);
+      }
+      const firstCenter = path.tileIds.map(getFreehandCenter).find((center): center is { cx: number; cy: number } => center !== null);
+      if (firstCenter) drawFreehandLabel(path.backupLabel || path.label, path.kind, firstCenter);
+    }
     
     return canvas;
 
