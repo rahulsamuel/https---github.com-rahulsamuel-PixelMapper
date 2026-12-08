@@ -1,9 +1,19 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Zap, GitBranch, Trash2, Pencil, GripVertical, Link2 } from "lucide-react";
 import { usePixelMap } from "@/contexts/pixel-map-context";
 import type { FreehandPath, LedProduct as ContextLedProduct } from "@/contexts/pixel-map-types";
@@ -108,6 +118,28 @@ export function WiringLoadPreview() {
   const hasAny = freehandPaths.length > 0;
   const canMerge = highlightedFreehandPathIds.length >= 2
     && freehandPaths.filter(p => highlightedFreehandPathIds.includes(p.id)).every(p => p.kind === freehandPaths.find(x => x.id === highlightedFreehandPathIds[0])?.kind);
+  const [editingPath, setEditingPath] = useState<FreehandPath | null>(null);
+  const [editLabel, setEditLabel] = useState('');
+  const [editBackupLabel, setEditBackupLabel] = useState('');
+
+  const openEditDialog = (path: FreehandPath) => {
+    setEditingPath(path);
+    setEditLabel(path.label);
+    setEditBackupLabel(path.backupLabel ?? '');
+  };
+
+  const closeEditDialog = () => setEditingPath(null);
+
+  const saveEditedPath = () => {
+    if (!editingPath) return;
+    const label = editLabel.trim();
+    if (!label) return;
+    updateFreehandPath(editingPath.id, {
+      label,
+      backupLabel: editingPath.kind === 'data' ? editBackupLabel.trim() || undefined : undefined,
+    });
+    closeEditDialog();
+  };
 
   const mergeHighlighted = () => {
     const paths = freehandPaths.filter(p => highlightedFreehandPathIds.includes(p.id));
@@ -160,7 +192,7 @@ export function WiringLoadPreview() {
             variant="ghost"
             size="icon"
             className="size-7"
-            onClick={(e) => { e.stopPropagation(); const name = window.prompt('New label', load.path.label); if (name && name.trim()) updateFreehandPath(load.path.id, { label: name.trim() }); }}
+            onClick={(e) => { e.stopPropagation(); openEditDialog(load.path); }}
           >
             <Pencil className="size-3.5" />
           </Button>
@@ -245,6 +277,45 @@ export function WiringLoadPreview() {
           </p>
         )}
       </CardContent>
+      <Dialog open={editingPath !== null} onOpenChange={(open) => { if (!open) closeEditDialog(); }}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Edit {editingPath?.kind === 'data' ? 'data line' : 'power circuit'}</DialogTitle>
+            <DialogDescription>
+              Update the labels used on the wiring diagram and in the wiring preview.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="space-y-2">
+              <Label htmlFor="edit-freehand-main-label">
+                {editingPath?.kind === 'data' ? 'Main label' : 'Power circuit label'}
+              </Label>
+              <Input
+                id="edit-freehand-main-label"
+                autoFocus
+                value={editLabel}
+                onChange={(event) => setEditLabel(event.target.value)}
+                placeholder={editingPath?.kind === 'data' ? 'e.g. A1' : 'e.g. P1'}
+              />
+            </div>
+            {editingPath?.kind === 'data' && (
+              <div className="space-y-2">
+                <Label htmlFor="edit-freehand-backup-label">Backup label</Label>
+                <Input
+                  id="edit-freehand-backup-label"
+                  value={editBackupLabel}
+                  onChange={(event) => setEditBackupLabel(event.target.value)}
+                  placeholder="e.g. B1"
+                />
+              </div>
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={closeEditDialog}>Cancel</Button>
+            <Button onClick={saveEditedPath} disabled={!editLabel.trim()}>Save changes</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </Card>
   );
 }

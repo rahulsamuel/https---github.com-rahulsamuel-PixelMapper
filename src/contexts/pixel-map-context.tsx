@@ -3984,12 +3984,21 @@ const handleRightHalfTileChange = (add: boolean) => {
         drawArrow(start.cx, start.cy, end.cx, end.cy, color, gap, size, length);
       }
       const firstCenter = path.tileIds.map(getFreehandCenter).find((center): center is { cx: number; cy: number } => center !== null);
+      const lastCenter = path.tileIds
+        .slice()
+        .reverse()
+        .map(getFreehandCenter)
+        .find((center): center is { cx: number; cy: number } => center !== null);
       if (firstCenter) {
-        const badgeSize = path.kind === 'data' ? screen.dataLabelSize : screen.powerLabelSize;
-        if (path.kind === 'data' && path.backupLabel) {
-          const offset = (badgeSize + 4) / 2;
-          drawFreehandLabel(path.label, path.kind, { cx: firstCenter.cx - offset, cy: firstCenter.cy });
-          drawFreehandLabel(path.backupLabel, path.kind, { cx: firstCenter.cx + offset, cy: firstCenter.cy }, screen.backupDataPortColor);
+        if (path.kind === 'data' && path.backupLabel && lastCenter) {
+          if (lastCenter.cx === firstCenter.cx && lastCenter.cy === firstCenter.cy) {
+            const offset = (screen.dataLabelSize + 4) / 2;
+            drawFreehandLabel(path.label, path.kind, { cx: firstCenter.cx - offset, cy: firstCenter.cy });
+            drawFreehandLabel(path.backupLabel, path.kind, { cx: firstCenter.cx + offset, cy: firstCenter.cy }, screen.backupDataPortColor);
+          } else {
+            drawFreehandLabel(path.label, path.kind, firstCenter);
+            drawFreehandLabel(path.backupLabel, path.kind, lastCenter, screen.backupDataPortColor);
+          }
         } else {
           drawFreehandLabel(path.label, path.kind, firstCenter);
         }

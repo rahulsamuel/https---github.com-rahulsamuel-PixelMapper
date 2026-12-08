@@ -647,11 +647,21 @@ export function WiringDiagram({
       if (label && firstIndex !== undefined) {
         const center = getTileCenter(firstIndex);
         if (!center) return;
-        const badgeSize = kind === 'data' ? dataLabelSize : powerLabelSize;
-        if (kind === 'data' && backupLabel) {
-          const offset = (badgeSize + 4) / 2;
-          drawLabelBadge(label, kind, { cx: center.cx - offset, cy: center.cy });
-          drawLabelBadge(backupLabel, kind, { cx: center.cx + offset, cy: center.cy }, backupDataPortColor);
+        const lastIndex = tileIds
+          .slice()
+          .reverse()
+          .map(tileId => freehandIndexById.get(tileId))
+          .find(index => index !== undefined);
+        const backupCenter = lastIndex === undefined ? null : getTileCenter(lastIndex);
+        if (kind === 'data' && backupLabel && backupCenter) {
+          if (lastIndex === firstIndex) {
+            const offset = (dataLabelSize + 4) / 2;
+            drawLabelBadge(label, kind, { cx: center.cx - offset, cy: center.cy });
+            drawLabelBadge(backupLabel, kind, { cx: center.cx + offset, cy: center.cy }, backupDataPortColor);
+          } else {
+            drawLabelBadge(label, kind, center);
+            drawLabelBadge(backupLabel, kind, backupCenter, backupDataPortColor);
+          }
         } else {
           drawLabelBadge(label, kind, center);
         }
