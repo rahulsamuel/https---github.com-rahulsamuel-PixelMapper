@@ -10,7 +10,7 @@
 - Admin dashboard has a **Users** tab with user list and per-user activity visibility.
 - Rack Drawing targets professional AV rack documentation; current phase scope is rack appearance and equipment placement only (no cable connections, power wiring, or cable schedules).
 - Some rack equipment has IP addresses that must surface in the rack documentation UI and in PNG exports.
-- **Projects tab enhancements (in progress)**: export project button, rows-per-page filter (5/10/20, default 5) on top of existing pagination, and a 2-second loading spinner on the login screen before redirecting to Projects.
+- **Projects tab (implemented)**: per-row Export button (full JSON backup, re-importable: pixel map, signal flow, Power & Data, Rack Drawing, Pre-Visual, Hardware List, Technical Document, Test Video presets), search bar filtering by project name, rows-per-page filter (5/10/20, default 5), and a login-screen spinner while the projects list prefetches (minimum 2 seconds).
 
 ## Brand personality & voice
 
@@ -26,14 +26,15 @@
 - Admin Users tab shows total activity events and last-active columns; "View activity" opens a per-user chronological timeline dialog with summary counts.
 - **Rack Drawing**: front and rear rack views side by side as one professional documentation sheet, labeled "Front" / "Rear". Realistic rack appearance: mounting rails, rack screws, RU numbers, clear bay separation; improved RU grid and drag-and-drop feedback including cannot-fit states.
 - **Equipment image fitting**: images must fill rack-unit space without stretching/cropping, preserve real proportions; color-block style retained when Photos off or image missing; same treatment on-screen and in PNG export.
-- **RU-aware faceplate crops**: upload crop ratio is RU-aware (1U very wide, 2U moderately wide); RU value wired from form into crop component; legacy images keep old crop until replaced.
+- **RU-aware faceplate crops**: upload crop ratio is RU-aware (1U very wide, 2U moderately wide); legacy images keep old crop until replaced.
 - **Hover-only equipment labels**: names/models hidden by default, shown in overlay on hover; must not interfere with dragging.
-- **Equipment selection + collapsible right properties panel**: click selects (accent outline, independent per front/rear/bay); panel shows preview, name, model/description, type, RU size, power, side, bay, IP; editable name and IP; remove has confirmation; panel updates live.
-- **PNG export labels**: downloaded PNGs always show equipment name and IP; label must not obscure faceplate, readable at 1U, works in color and B&W.
-- **Equipment library sidebar**: groups items under colored category headings with clickable filter chips, driven by managed categories; category colors are not editable per item.
-- **Post-login landing (implemented)**: every signed-in user, including admins, lands on the **Projects** tab. Applied across all entry points (login, signup, email verification, password reset). Deep links to specific pages still take precedence.
-- **Login spinner (planned)**: 2-second loading wheel on the login screen after sign-in before redirecting to Projects; exact trigger semantics clarified with user (see open questions).
-- **Projects pagination UX (planned)**: rows-per-page selector with options 5/10/20, default 5; export button placement TBD per row vs. open project.
+- **Equipment selection + collapsible right properties panel**: click selects (accent outline); panel shows preview, name, model/description, type, RU size, power, side, bay, IP; editable name and IP; remove has confirmation; updates live.
+- **PNG export labels**: downloaded PNGs always show equipment name and IP; readable at 1U, works in color and B&W.
+- **Equipment library sidebar**: groups items under colored category headings with clickable filter chips; category colors are not editable per item.
+- **Post-login landing (implemented)**: every signed-in user lands on the **Projects** tab across all entry points; deep links still take precedence.
+- **Login spinner (implemented)**: after sign-in, full-screen spinner covers the login screen while the projects list is prefetched in the background; navigation happens after both the minimum 2 seconds and the fetch complete, so the list is ready on landing.
+- **Projects list (implemented)**: search bar at top of the list (always visible, filters by name as you type); rows-per-page selector (5/10/20, default 5); changing it resets to page 1; "Showing X-Y of Z" reflects the filtered list.
+- **Projects list caching**: revisits can show cached data (instant tab return); list refetches on sign-in. User preference on always-fresh fetching not yet stated.
 
 ## Decisions, constraints & rationale
 
@@ -46,18 +47,17 @@
 - **Rack Drawing (implemented)**: front/rear side-by-side shared sheet; Single/Double-wide selector (Bay A/Bay B); single blocked while Bay B has equipment; height presets 28U/30U/32U plus custom; shrink warning dialog; width/height stored in project data; PNG export (color + B&W) with title block; older projects load as single-wide. Cables/power out of scope.
 - **Properties panel scope decided**: rename/remove only (plus IP editing); no RU/side/bay editing from panel.
 - **IP address is per placed equipment item** (confirmed): entered in properties panel, not the library.
-- **PNG export must display name and IP** for every equipment item; saved rack data preserves names/IPs through save/reload and export.
 - **Equipment image proportions**: fix crop ratio at upload time (RU-aware) rather than stretching in the rack.
-- **Equipment categories (implemented, confirmed)**: six starter categories seeded (Processor, Power, Network, Utility, Media, Other); admin can add, rename, and recolor categories; renaming/recoloring updates all items in the category. Unique category colors enforced both in the form **and at the database level** (case-insensitive). Category deletion prevented while equipment uses it; equipment is moved by editing the item and picking a new category. All 42 existing equipment items auto-mapped; old type labels kept as display fallback for saved rack drawings. Category/equipment DB writes restricted to admins (RLS tightened). Existing equipment keeps its old field for compatibility.
-- **Login redirect (implemented)**: post-login redirect previously differed by role; now uniformly points to Projects across all entry points. Preserves redirect-to-intended-page behavior for deep links.
-- **Projects data model (known)**: projects store created-at and last-updated timestamps; the list is currently sorted by last updated. "Most recently accessed" ordering would require adding a last-opened tracker.
+- **Equipment categories (implemented, confirmed)**: six starter categories seeded (Processor, Power, Network, Utility, Media, Other); admin can add, rename, and recolor; renaming/recoloring updates all items. Unique category colors enforced in form **and at DB level** (case-insensitive). Category deletion prevented while in use. All 42 existing items auto-mapped; old type labels kept as display fallback. Category/equipment DB writes restricted to admins (RLS tightened).
+- **Export project (resolved & implemented)**: full JSON backup per project, re-importable later, covering pixel map data, signal flow, rack drawings, LED calculator, Power & Data, and all saved tabs; button placed on each project row. Known limitation: uploaded images (logo, section screenshots) live in file storage and are not bundled.
+- **Login spinner (resolved)**: spinner stays on the login screen while the projects list itself loads in the background; 2-second minimum. Sign-in flow updated to return the user's id for the prefetch.
+- **Projects sorting (resolved)**: keep current last-updated ordering; no sort dropdown; no last-opened tracker.
 
 ## Open questions & assumptions
 
-- **Export project**: awaiting user answers — exported file contents (full JSON backup re-importable vs. metadata only) and button placement (per project row vs. currently open project).
-- **Login spinner**: confirmed assumption is 2s delay post-sign-in before navigating; alternative interpretation (spinner while projects list loads) asked but unresolved.
-- **Projects sorting**: asked whether a sort dropdown (last added / most recent accessed / last updated) is wanted beyond the rows-per-page filter; "most recently accessed" needs a new last-opened field.
+- Export currently excludes file-storage assets (uploaded images); whether a bundle-with-images step is wanted is unasked.
+- User hasn't responded on the cached-projects-list behavior (instant cached revisit vs. always fetch fresh).
 - Supabase provider "email confirmation" must be confirmed enabled; app code expects it.
 - Exact env var names and client setup details not yet captured.
 - Whether existing device records with independently-stored colors need migration to match category color.
-- Whether Technical Document preview and PDF rendering …
+- Whether Technical Document preview and PDF rendering are fully aligned in edge cases (was under review).
