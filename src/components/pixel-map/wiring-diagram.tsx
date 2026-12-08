@@ -553,7 +553,7 @@ export function WiringDiagram({
     ctx.scale(dpr, dpr);
     ctx.clearRect(0, 0, w, h);
 
-    const drawPath = (tileIds: number[], kind: 'data' | 'power', fillAlpha: number, lineWidth: number) => {
+    const drawPath = (tileIds: number[], kind: 'data' | 'power', fillAlpha: number, lineWidth: number, isHighlighted: boolean) => {
       const rgb = kind === 'data' ? '59,130,246' : '234,179,8';
       for (const tileId of tileIds) {
         const index = freehandIndexById.get(tileId);
@@ -569,19 +569,62 @@ export function WiringDiagram({
         ctx.lineWidth = lineWidth;
         ctx.strokeRect(drawX + lineWidth / 2, row.yPos + lineWidth / 2, col.width - lineWidth, row.height - lineWidth);
       }
+
+      const arrowColor = kind === 'data' ? dataLabelColor : powerLabelColor;
+      const configuredGap = kind === 'data' ? arrowGap : powerArrowGap;
+      const configuredSize = kind === 'data' ? arrowheadSize : powerArrowheadSize;
+      const configuredLength = kind === 'data' ? arrowheadLength : powerArrowheadLength;
+      ctx.strokeStyle = arrowColor;
+      ctx.fillStyle = arrowColor;
+      ctx.lineWidth = isHighlighted ? 5 : 4;
+      for (let pathIndex = 1; pathIndex < tileIds.length; pathIndex++) {
+        const startIndex = freehandIndexById.get(tileIds[pathIndex - 1]);
+        const endIndex = freehandIndexById.get(tileIds[pathIndex]);
+        if (startIndex === undefined || endIndex === undefined) continue;
+        const start = getTileCenter(startIndex);
+        const end = getTileCenter(endIndex);
+        if (!start || !end) continue;
+
+        const dx = end.cx - start.cx;
+        const dy = end.cy - start.cy;
+        const distance = Math.sqrt(dx * dx + dy * dy);
+        if (distance === 0) continue;
+        const nx = dx / distance;
+        const ny = dy / distance;
+        const gap = Math.min(configuredGap, distance / 3);
+        const x1 = start.cx + nx * gap;
+        const y1 = start.cy + ny * gap;
+        const x2 = end.cx - nx * gap;
+        const y2 = end.cy - ny * gap;
+
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+
+        const baseX = x2 - nx * configuredLength;
+        const baseY = y2 - ny * configuredLength;
+        ctx.beginPath();
+        ctx.moveTo(x2, y2);
+        ctx.lineTo(baseX - ny * (configuredSize / 2), baseY + nx * (configuredSize / 2));
+        ctx.lineTo(baseX + ny * (configuredSize / 2), baseY - nx * (configuredSize / 2));
+        ctx.closePath();
+        ctx.fill();
+      }
     };
 
     for (const path of freehandPaths) {
       const isHighlighted = highlightedFreehandPathIds.includes(path.id);
-      drawPath(path.tileIds, path.kind, isHighlighted ? 0.3 : 0.15, isHighlighted ? 3 : 2);
+      drawPath(path.tileIds, path.kind, isHighlighted ? 0.3 : 0.15, isHighlighted ? 3 : 2, isHighlighted);
     }
     if (drawingFreehandPath && drawingFreehandKind) {
-      drawPath(drawingFreehandPath, drawingFreehandKind, 0.35, 2);
+      drawPath(drawingFreehandPath, drawingFreehandKind, 0.35, 2, true);
     }
   }, [
     tiles, freehandPaths, highlightedFreehandPathIds, drawingFreehandPath, drawingFreehandKind,
     freehandIndexById, visualTileCoordinates, rowData, colData, isWiringMirrored,
-    totalGridPixelWidth, totalGridPixelHeight,
+    totalGridPixelWidth, totalGridPixelHeight, getTileCenter, dataLabelColor, powerLabelColor,
+    arrowGap, powerArrowGap, arrowheadSize, powerArrowheadSize, arrowheadLength, powerArrowheadLength,
   ]);
 
   // ── Click handling ─────────────────────────────────────────────────────
