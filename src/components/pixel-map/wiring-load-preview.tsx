@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -27,6 +27,9 @@ import { Label } from "@/components/ui/label";
 import { Zap, GitBranch, Trash2, Pencil, GripVertical, Link2 } from "lucide-react";
 import { usePixelMap } from "@/contexts/pixel-map-context";
 import { freehandDefaultColor } from "@/contexts/pixel-map-types";
+import { loadPowerDataSettings } from "@/lib/project-tab-saves";
+import { getCachedProcessors, setCachedProcessors } from "@/lib/data-cache";
+import { getProcessorsAction } from "@/app/power-data/actions";
 import type { FreehandPath, LedProduct as ContextLedProduct } from "@/contexts/pixel-map-types";
 
 interface PathLoad {
@@ -36,6 +39,8 @@ interface PathLoad {
   ampsAt120: number;
   ampsAt208: number;
   products: string[];
+  pixelCount: number;
+  capacityPercent: number | null;
 }
 
 // Power circuits are sized for worst-case load, so this uses the product's
@@ -68,7 +73,44 @@ export function WiringLoadPreview() {
     currentScreen,
     selectedProductId,
     activeTool,
+    activeProjectId,
   } = usePixelMap();
+
+  const [pixelsPerDataPort, setPixelsPerDataPort] = useState<number | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const loadCapacity = async () => {
+      const saved = activeProjectId
+        ? (await loadPowerDataSettings(activeProjectId, currentScreen.id)).data
+        : null;
+      const processorId = saved?.processorId ?? window.localStorage.getItem('power-data:selectedProcessorId') ?? '';
+      const refreshRate = Number(saved?.refreshRate ?? window.localStorage.getItem('power-data:refreshRate') ?? 60);
+      const bitDepth = Number(saved?.bitDepth ?? window.localStorage.getItem('power-data:bitDepth') ?? 8);
+      if (!processorId) {
+        if (!cancelled) setPixelsPerDataPort(null);
+        return;
+      }
+
+      let processors = getCachedProcessors();
+      if (!processors) {
+        const result = await getProcessorsAction();
+        processors = result.data ?? [];
+        if (processors.length > 0) setCachedProcessors('default', processors);
+      }
+      const processor = processors.find(item => item.id === processorId);
+      const baseRefreshRate = Number(processor?.baseRefreshRateHz) || 60;
+      const rawPixelsPerPort = Number(processor?.pixelsPerPort) || 0;
+      const capacity = rawPixelsPerPort > 0 && refreshRate > 0 && bitDepth > 0
+        ? Math.floor(rawPixelsPerPort * (baseRefreshRate / refreshRate) * (8 / bitDepth))
+        : null;
+      if (!cancelled) setPixelsPerDataPort(capacity);
+    };
+
+    loadCapacity();
+    return () => { cancelled = true; };
+  }, [activeProjectId, currentScreen.id]);
 
   // Resolve per-tile product (tile.productId -> section productId -> screen default)
   const productByTileIndex = useMemo(() => {
@@ -98,13 +140,17 @@ export function WiringLoadPreview() {
   const computeLoad = (path: FreehandPath): PathLoad => {
     let count = 0;
     let watts = 0;
+    let pixelCount = 0;
     const productNames = new Set<string>();
     for (const tileId of path.tileIds) {
       const index = tiles.findIndex(t => t.id === tileId);
       if (index === -1 || tiles[index].deleted) continue;
       count++;
-      if (path.kind === 'power') watts += maxWattsFor(productByTileIndex.get(index));
       const product = productByTileIndex.get(index);
+      if (path.kind === 'power') watts += maxWattsFor(product);
+      if (path.kind === 'data' && product) {
+        pixelCount += (Number(product.tileWidthPx) || 0) * (Number(product.tileHeightPx) || 0);
+      }
       if (product?.productName) productNames.add(product.productName);
     }
     return {
@@ -114,11 +160,15 @@ export function WiringLoadPreview() {
       ampsAt120: watts > 0 ? watts / 120 : 0,
       ampsAt208: watts > 0 ? watts / 208 : 0,
       products: Array.from(productNames),
+      pixelCount,
+      capacityPercent: path.kind === 'data' && pixelsPerDataPort && pixelsPerDataPort > 0
+        ? (pixelCount / pixelsPerDataPort) * 100
+        : null,
     };
   };
 
-  const dataLoads = useMemo(() => dataPaths.map(computeLoad), [dataPaths, tiles, productByTileIndex]);
-  const powerLoads = useMemo(() => powerPaths.map(computeLoad), [powerPaths, tiles, productByTileIndex]);
+  const dataLoads = useMemo(() => dataPaths.map(computeLoad), [dataPaths, tiles, productByTileIndex, pixelsPerDataPort]);
+  const powerLoads = useMemo(() => powerPaths.map(computeLoad), [powerPaths, tiles, productByTileIndex, pixelsPerDataPort]);
 
   const totalWatts = powerLoads.reduce((sum, l) => sum + l.loadWatts, 0);
   const totalAmps120 = powerLoads.reduce((sum, l) => sum + l.ampsAt120, 0);
@@ -194,6 +244,11 @@ export function WiringLoadPreview() {
           {load.path.label}
         </Badge>
         <span className="text-muted-foreground shrink-0">{load.tileCount} tiles</span>
+        {load.path.kind === 'data' && (
+          <span className={`shrink-0 font-medium ${load.capacityPercent !== null && load.capacityPercent > 100 ? 'text-destructive' : 'text-muted-foreground'}`}>
+            {load.pixelCount.toLocaleString()} px · {load.capacityPercent !== null ? `${Math.round(load.capacityPercent)}% port capacity` : 'capacity unavailable'}
+          </span>
+        )}
         {load.path.kind === 'power' && (
           <span className="font-medium shrink-0">
             {load.loadWatts > 0

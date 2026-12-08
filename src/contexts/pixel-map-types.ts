@@ -62,10 +62,15 @@ export interface FreehandPath {
   tileIds: number[];
 }
 
-// Palette cycled per drawn line so each data line / power circuit gets a
-// distinct stroke color; index by the count of existing paths of that kind.
-export const FREEHAND_DATA_COLORS = ['#3b82f6', '#06b6d4', '#8b5cf6', '#10b981', '#ec4899', '#6366f1'] as const;
-export const FREEHAND_POWER_COLORS = ['#f59e0b', '#ef4444', '#f97316', '#eab308', '#84cc16', '#f43f5e'] as const;
+// High-contrast palettes keep adjacent lines visually distinct before cycling.
+export const FREEHAND_DATA_COLORS = [
+  '#2563eb', '#0891b2', '#059669', '#7c3aed', '#db2777', '#0284c7',
+  '#16a34a', '#9333ea', '#e11d48', '#0f766e', '#4f46e5', '#c026d3',
+] as const;
+export const FREEHAND_POWER_COLORS = [
+  '#d97706', '#dc2626', '#ea580c', '#65a30d', '#be123c', '#0284c7',
+  '#ca8a04', '#c2410c', '#b91c1c', '#4d7c0f', '#c026d3', '#0369a1',
+] as const;
 
 export const freehandDefaultColor = (kind: 'data' | 'power', existingCount: number): string =>
   (kind === 'data' ? FREEHAND_DATA_COLORS : FREEHAND_POWER_COLORS)[existingCount % (kind === 'data' ? FREEHAND_DATA_COLORS : FREEHAND_POWER_COLORS).length];
