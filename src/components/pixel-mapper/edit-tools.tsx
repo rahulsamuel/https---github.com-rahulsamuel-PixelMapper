@@ -24,6 +24,7 @@ function EditToolsInner() {
         variant={activeTool === 'delete' ? 'secondary' : 'outline'}
         onClick={() => setActiveTool('delete')}
         size="sm"
+        disabled={onWiringTab}
       >
         <Trash2 className="mr-2" />
         Delete
@@ -32,6 +33,7 @@ function EditToolsInner() {
         variant={activeTool === 'color' ? 'secondary' : 'outline'}
         onClick={() => setActiveTool(activeTool === 'color' ? 'delete' : 'color')}
         size="sm"
+        disabled={onWiringTab}
       >
         <Palette className="mr-2" />
         Color
