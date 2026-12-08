@@ -21,7 +21,7 @@ function EditToolsInner() {
   return (
     <div className="grid grid-cols-2 gap-2">
       <Button
-        variant={activeTool === 'delete' ? 'secondary' : 'outline'}
+        variant={!onWiringTab && activeTool === 'delete' ? 'secondary' : 'outline'}
         onClick={() => setActiveTool('delete')}
         size="sm"
         disabled={onWiringTab}
@@ -30,7 +30,7 @@ function EditToolsInner() {
         Delete
       </Button>
       <Button
-        variant={activeTool === 'color' ? 'secondary' : 'outline'}
+        variant={!onWiringTab && activeTool === 'color' ? 'secondary' : 'outline'}
         onClick={() => setActiveTool(activeTool === 'color' ? 'delete' : 'color')}
         size="sm"
         disabled={onWiringTab}

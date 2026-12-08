@@ -1392,6 +1392,8 @@ const handleRightHalfTileChange = (add: boolean) => {
   }, [rasterGroups, rasterMapConfigs, screens, activeRasterGroupId]);
 
   const handleTileClick = useCallback((tileId: number) => {
+    if (activeTab === 'wiring' && (currentScreen.activeTool === 'delete' || currentScreen.activeTool === 'color')) return;
+
     const clickedTile = currentScreen.tiles.find(t => t.id === tileId);
     if (!clickedTile) return;
 
@@ -1439,7 +1441,7 @@ const handleRightHalfTileChange = (add: boolean) => {
             }
             break;
     }
-  }, [currentScreen.activeTool, currentScreen.powerWiringPattern, currentScreen.wiringPattern, currentScreen.brushColor, currentScreen.tiles, toast, applyManualPowerWiring, applyManualDataWiring]);
+  }, [activeTab, currentScreen.activeTool, currentScreen.powerWiringPattern, currentScreen.wiringPattern, currentScreen.brushColor, currentScreen.tiles, toast, applyManualPowerWiring, applyManualDataWiring]);
 
   const dragRafRef = useRef<number | null>(null);
   const dragLiveRectRef = useRef<{ startX: number; startY: number; endX: number; endY: number } | null>(null);

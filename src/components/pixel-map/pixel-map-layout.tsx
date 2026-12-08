@@ -106,7 +106,7 @@ export function PixelMapLayout({ onlineUsers = [], onShareClick, projectSwitcher
     duplicateScreen,
     moveScreenUp,
     moveScreenDown,
-    zoom, setZoom, activeBounds, deletedCount, coloredCount, restoreDeletedTiles, resetAllColors, activeTool, rasterMapConfig, activeTab, setActiveTab, topHalfTile, bottomHalfTile, leftHalfTile, rightHalfTile, effectiveScreenHeight, effectiveScreenWidth, effectiveScreenWidthFromSections, isWiringMirrored, setIsWiringMirrored, wiringData, showDataLabels, showPowerLabels, sections,
+    zoom, setZoom, activeBounds, deletedCount, coloredCount, restoreDeletedTiles, resetAllColors, activeTool, setActiveTool, rasterMapConfig, activeTab, setActiveTab, topHalfTile, bottomHalfTile, leftHalfTile, rightHalfTile, effectiveScreenHeight, effectiveScreenWidth, effectiveScreenWidthFromSections, isWiringMirrored, setIsWiringMirrored, wiringData, showDataLabels, showPowerLabels, sections,
     isManualPowerModalOpen, setIsManualPowerModalOpen, selectedTileForPower, applyManualPowerWiring,
     isManualDataModalOpen, setIsManualDataModalOpen, selectedTileForData, applyManualDataWiring, createDataGroupFromStart,
     isSyncing,
@@ -218,6 +218,9 @@ export function PixelMapLayout({ onlineUsers = [], onShareClick, projectSwitcher
   );
 
   const handleTabChange = (tab: string) => {
+    if (tab === 'wiring' && (activeTool === 'delete' || activeTool === 'color')) {
+      setActiveTool('label');
+    }
     setActiveTab(tab);
   };
 
