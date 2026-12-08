@@ -10,7 +10,8 @@
 - Admin dashboard has a **Users** tab with user list and per-user activity visibility.
 - Rack Drawing targets professional AV rack documentation; current phase scope is rack appearance and equipment placement only (no cable connections, power wiring, or cable schedules).
 - Some rack equipment has IP addresses that must surface in the rack documentation UI and in PNG exports.
-- **Projects tab (implemented)**: per-row Export button (full JSON backup, re-importable: pixel map, signal flow, Power & Data, Rack Drawing, Pre-Visual, Hardware List, Technical Document, Test Video presets), search bar filtering by project name, rows-per-page filter (5/10/20, default 5), and a login-screen spinner while the projects list prefetches (minimum 2 seconds).
+- **Projects tab (implemented)**: per-row Export button (full JSON backup, re-importable), search bar filtering by project name, rows-per-page filter (5/10/20, default 5), login-screen spinner while the projects list prefetches (minimum 2 seconds).
+- **Freehand wiring feature (implemented)**: users draw connected wiring segments (data and power); power circuits show tile counts with watts and amps; segments can be combined into named lines.
 
 ## Brand personality & voice
 
@@ -25,16 +26,17 @@
 - Technical Document device cards display width-aware port labels (long labels scale down); connection badges are larger, bold black text on colored badge (circle for short labels, pill for long). Applies to on-screen preview and PDF.
 - Admin Users tab shows total activity events and last-active columns; "View activity" opens a per-user chronological timeline dialog with summary counts.
 - **Rack Drawing**: front and rear rack views side by side as one professional documentation sheet, labeled "Front" / "Rear". Realistic rack appearance: mounting rails, rack screws, RU numbers, clear bay separation; improved RU grid and drag-and-drop feedback including cannot-fit states.
-- **Equipment image fitting**: images must fill rack-unit space without stretching/cropping, preserve real proportions; color-block style retained when Photos off or image missing; same treatment on-screen and in PNG export.
+- **Equipment image fitting**: images must fill rack-unit space without stretching/cropping; color-block style retained when Photos off or image missing; same treatment on-screen and in PNG export.
 - **RU-aware faceplate crops**: upload crop ratio is RU-aware (1U very wide, 2U moderately wide); legacy images keep old crop until replaced.
 - **Hover-only equipment labels**: names/models hidden by default, shown in overlay on hover; must not interfere with dragging.
 - **Equipment selection + collapsible right properties panel**: click selects (accent outline); panel shows preview, name, model/description, type, RU size, power, side, bay, IP; editable name and IP; remove has confirmation; updates live.
 - **PNG export labels**: downloaded PNGs always show equipment name and IP; readable at 1U, works in color and B&W.
 - **Equipment library sidebar**: groups items under colored category headings with clickable filter chips; category colors are not editable per item.
-- **Post-login landing (implemented)**: every signed-in user lands on the **Projects** tab across all entry points; deep links still take precedence.
-- **Login spinner (implemented)**: after sign-in, full-screen spinner covers the login screen while the projects list is prefetched in the background; navigation happens after both the minimum 2 seconds and the fetch complete, so the list is ready on landing.
-- **Projects list (implemented)**: search bar at top of the list (always visible, filters by name as you type); rows-per-page selector (5/10/20, default 5); changing it resets to page 1; "Showing X-Y of Z" reflects the filtered list.
-- **Projects list caching**: revisits can show cached data (instant tab return); list refetches on sign-in. User preference on always-fresh fetching not yet stated.
+- **Post-login landing (implemented)**: every signed-in user lands on the **Projects** tab; deep links take precedence.
+- **Login spinner (implemented)**: full-screen spinner on the login screen while projects prefetch; navigation after minimum 2 seconds and fetch complete.
+- **Projects list (implemented)**: always-visible name search; rows-per-page selector (5/10/20, default 5, resets to page 1 on change); "Showing X-Y of Z" reflects filtered list.
+- **Freehand wiring preview (implemented)**: each power circuit row shows watts plus amps at 120 V and 208 V (e.g. "480 W · 4.0 A @ 120 V · 2.3 A @ 208 V"); screen total matches for feeder sizing at either voltage. Selecting two or more rows of the same kind (all data or all power) reveals a "Combine" bar; confirming with a name merges segments into one line (tiles joined in drawing order, duplicates dropped, one backup label carries over). Clicking rows toggles grid highlighting so users can see what they're merging before confirming.
+- **Projects list caching**: revisits can show cached data (instant tab return); list refetches on sign-in.
 
 ## Decisions, constraints & rationale
 
@@ -49,15 +51,12 @@
 - **IP address is per placed equipment item** (confirmed): entered in properties panel, not the library.
 - **Equipment image proportions**: fix crop ratio at upload time (RU-aware) rather than stretching in the rack.
 - **Equipment categories (implemented, confirmed)**: six starter categories seeded (Processor, Power, Network, Utility, Media, Other); admin can add, rename, and recolor; renaming/recoloring updates all items. Unique category colors enforced in form **and at DB level** (case-insensitive). Category deletion prevented while in use. All 42 existing items auto-mapped; old type labels kept as display fallback. Category/equipment DB writes restricted to admins (RLS tightened).
-- **Export project (resolved & implemented)**: full JSON backup per project, re-importable later, covering pixel map data, signal flow, rack drawings, LED calculator, Power & Data, and all saved tabs; button placed on each project row. Known limitation: uploaded images (logo, section screenshots) live in file storage and are not bundled.
-- **Login spinner (resolved)**: spinner stays on the login screen while the projects list itself loads in the background; 2-second minimum. Sign-in flow updated to return the user's id for the prefetch.
+- **Export project (implemented)**: full JSON backup per project, re-importable, covering pixel map, signal flow, rack drawings, LED calculator, Power & Data, and all saved tabs. Known limitation: uploaded images (logo, section screenshots) live in file storage and are not bundled.
+- **Power load calculation (resolved)**: use **maximum watts per tile**, not average — power circuits must be sized for worst-case draw (full-white content); average under-builds circuits and can trip breakers. Average display (or side-by-side) offered as an alternative if wanted.
+- **Merged wiring lines (implemented)**: segments stored the same way as single-drag lines, so save/load and export of merged lines work automatically.
+- **Login spinner (resolved)**: spinner stays on the login screen while the projects list loads in the background; 2-second minimum. Sign-in flow returns the user's id for the prefetch.
 - **Projects sorting (resolved)**: keep current last-updated ordering; no sort dropdown; no last-opened tracker.
 
 ## Open questions & assumptions
 
-- Export currently excludes file-storage assets (uploaded images); whether a bundle-with-images step is wanted is unasked.
-- User hasn't responded on the cached-projects-list behavior (instant cached revisit vs. always fetch fresh).
-- Supabase provider "email confirmation" must be confirmed enabled; app code expects it.
-- Exact env var names and client setup details not yet captured.
-- Whether existing device records with independently-stored colors need migration to match category color.
-- Whether Technical Document preview and PDF rendering are fully aligned in edge cases (was under review).
+- Power preview currently uses max watts only; whether the user want…
