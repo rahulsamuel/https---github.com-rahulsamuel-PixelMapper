@@ -221,6 +221,9 @@ export function PixelMapLayout({ onlineUsers = [], onShareClick, projectSwitcher
     if (tab === 'wiring' && (activeTool === 'delete' || activeTool === 'color')) {
       setActiveTool('label');
     }
+    if (tab !== 'wiring' && (activeTool === 'power' || activeTool === 'data')) {
+      setActiveTool('label');
+    }
     setActiveTab(tab);
   };
 

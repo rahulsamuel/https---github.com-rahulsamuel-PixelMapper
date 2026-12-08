@@ -1392,7 +1392,10 @@ const handleRightHalfTileChange = (add: boolean) => {
   }, [rasterGroups, rasterMapConfigs, screens, activeRasterGroupId]);
 
   const handleTileClick = useCallback((tileId: number) => {
-    if (activeTab === 'wiring' && (currentScreen.activeTool === 'delete' || currentScreen.activeTool === 'color')) return;
+    if (
+      (activeTab === 'wiring' && (currentScreen.activeTool === 'delete' || currentScreen.activeTool === 'color')) ||
+      (activeTab !== 'wiring' && (currentScreen.activeTool === 'power' || currentScreen.activeTool === 'data'))
+    ) return;
 
     const clickedTile = currentScreen.tiles.find(t => t.id === tileId);
     if (!clickedTile) return;

@@ -39,7 +39,7 @@ function EditToolsInner() {
         Color
       </Button>
       <Button
-        variant={activeTool === 'power' ? 'secondary' : 'outline'}
+        variant={onWiringTab && activeTool === 'power' ? 'secondary' : 'outline'}
         onClick={() => setActiveTool(activeTool === 'power' ? 'delete' : 'power')}
         size="sm"
         disabled={!onWiringTab}
@@ -48,7 +48,7 @@ function EditToolsInner() {
         Power
       </Button>
       <Button
-        variant={activeTool === 'data' ? 'secondary' : 'outline'}
+        variant={onWiringTab && activeTool === 'data' ? 'secondary' : 'outline'}
         onClick={() => setActiveTool(activeTool === 'data' ? 'delete' : 'data')}
         size="sm"
         disabled={!onWiringTab}
