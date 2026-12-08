@@ -1609,7 +1609,7 @@ const handleRightHalfTileChange = (add: boolean) => {
     }));
   }, [updateCurrentScreen]);
 
-  const updateFreehandPath = useCallback((id: string, updates: Partial<Pick<FreehandPath, 'label' | 'backupLabel'>>) => {
+  const updateFreehandPath = useCallback((id: string, updates: Partial<Pick<FreehandPath, 'label' | 'backupLabel' | 'tileIds'>>) => {
     updateCurrentScreen(screen => ({
       ...screen,
       freehandPaths: (screen.freehandPaths ?? []).map(p => p.id === id ? { ...p, ...updates } : p),

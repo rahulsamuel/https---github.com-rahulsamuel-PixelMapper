@@ -446,7 +446,7 @@ export interface PixelMapState extends Omit<Screen, 'id' | 'name' | 'zoomLevels'
   handleGridMouseUp: () => void;
   freehandPaths: FreehandPath[];
   addFreehandPath: (kind: 'data' | 'power', label: string, tileIds: number[], backupLabel?: string) => void;
-  updateFreehandPath: (id: string, updates: Partial<Pick<FreehandPath, 'label' | 'backupLabel'>>) => void;
+  updateFreehandPath: (id: string, updates: Partial<Pick<FreehandPath, 'label' | 'backupLabel' | 'tileIds'>>) => void;
   removeFreehandPath: (id: string) => void;
   clearFreehandPaths: (kind?: 'data' | 'power') => void;
   drawingFreehandPath: number[] | null;

@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Zap, GitBranch, Trash2, Pencil, GripVertical } from "lucide-react";
+import { Zap, GitBranch, Trash2, Pencil, GripVertical, Link2 } from "lucide-react";
 import { usePixelMap } from "@/contexts/pixel-map-context";
 import type { FreehandPath, LedProduct as ContextLedProduct } from "@/contexts/pixel-map-types";
 
@@ -12,20 +12,20 @@ interface PathLoad {
   path: FreehandPath;
   tileCount: number;
   loadWatts: number;
+  ampsAt120: number;
+  ampsAt208: number;
   products: string[];
 }
 
-const wattsFor = (product: ContextLedProduct | null | undefined): number => {
+// Power circuits are sized for worst-case load, so this uses the product's
+// maximum watts-per-tile figure; the average is a running-load metric.
+const maxWattsFor = (product: ContextLedProduct | null | undefined): number => {
   if (!product) return 0;
-  const avg = product.avgWattsPerTile;
-  const per = product.wattsPerTile;
-  const avgNum = typeof avg === 'number' ? avg : Number(avg);
-  const perNum = typeof per === 'number' ? per : Number(per);
-  const avgOk = Number.isFinite(avgNum) && avgNum > 0;
-  const perOk = Number.isFinite(perNum) && perNum > 0;
-  if (avgOk) return avgNum;
-  if (perOk) return perNum;
-  return 0;
+  const candidates = [product.wattsPerTile, product.avgWattsPerTile];
+  const nums = candidates
+    .map(v => (typeof v === 'number' ? v : Number(v)))
+    .filter(v => Number.isFinite(v) && v > 0);
+  return nums.length ? Math.max(...nums) : 0;
 };
 
 const TILE_KIND_COLORS: Record<'data' | 'power', string> = {
@@ -71,25 +71,10 @@ export function WiringLoadPreview() {
     return map;
   }, [tiles, sections, currentScreen.dimensions.screenHeight, products, selectedProductId]);
 
-  const wattsForTile = (index: number): number => wattsFor(productByTileIndex.get(index));
-
   const dataPaths = freehandPaths.filter(p => p.kind === 'data');
   const powerPaths = freehandPaths.filter(p => p.kind === 'power');
 
-  const dataLoads: PathLoad[] = useMemo(() => dataPaths.map(path => {
-    let count = 0;
-    const productNames = new Set<string>();
-    for (const tileId of path.tileIds) {
-      const index = tiles.findIndex(t => t.id === tileId);
-      if (index === -1 || tiles[index].deleted) continue;
-      count++;
-      const product = productByTileIndex.get(index);
-      if (product?.productName) productNames.add(product.productName);
-    }
-    return { path, tileCount: count, loadWatts: 0, products: Array.from(productNames) };
-  }), [dataPaths, tiles, productByTileIndex]);
-
-  const powerLoads: PathLoad[] = useMemo(() => powerPaths.map(path => {
+  const computeLoad = (path: FreehandPath): PathLoad => {
     let count = 0;
     let watts = 0;
     const productNames = new Set<string>();
@@ -97,18 +82,52 @@ export function WiringLoadPreview() {
       const index = tiles.findIndex(t => t.id === tileId);
       if (index === -1 || tiles[index].deleted) continue;
       count++;
-      watts += wattsForTile(index);
+      if (path.kind === 'power') watts += maxWattsFor(productByTileIndex.get(index));
       const product = productByTileIndex.get(index);
       if (product?.productName) productNames.add(product.productName);
     }
-    return { path, tileCount: count, loadWatts: watts, products: Array.from(productNames) };
-  }), [powerPaths, tiles, productByTileIndex]);
+    return {
+      path,
+      tileCount: count,
+      loadWatts: watts,
+      ampsAt120: watts > 0 ? watts / 120 : 0,
+      ampsAt208: watts > 0 ? watts / 208 : 0,
+      products: Array.from(productNames),
+    };
+  };
+
+  const dataLoads = useMemo(() => dataPaths.map(computeLoad), [dataPaths, tiles, productByTileIndex]);
+  const powerLoads = useMemo(() => powerPaths.map(computeLoad), [powerPaths, tiles, productByTileIndex]);
 
   const totalWatts = powerLoads.reduce((sum, l) => sum + l.loadWatts, 0);
+  const totalAmps120 = powerLoads.reduce((sum, l) => sum + l.ampsAt120, 0);
+  const totalAmps208 = powerLoads.reduce((sum, l) => sum + l.ampsAt208, 0);
   const totalDataTiles = dataLoads.reduce((sum, l) => sum + l.tileCount, 0);
   const totalPowerTiles = powerLoads.reduce((sum, l) => sum + l.tileCount, 0);
 
   const hasAny = freehandPaths.length > 0;
+  const canMerge = highlightedFreehandPathIds.length >= 2
+    && freehandPaths.filter(p => highlightedFreehandPathIds.includes(p.id)).every(p => p.kind === freehandPaths.find(x => x.id === highlightedFreehandPathIds[0])?.kind);
+
+  const mergeHighlighted = () => {
+    const paths = freehandPaths.filter(p => highlightedFreehandPathIds.includes(p.id));
+    if (paths.length < 2) return;
+    const kind = paths[0].kind;
+    if (!paths.every(p => p.kind === kind)) return;
+    const ordered = [...paths].sort((a, b) => {
+      const firstA = a.tileIds[0], firstB = b.tileIds[0];
+      return tiles.findIndex(t => t.id === firstA) - tiles.findIndex(t => t.id === firstB);
+    });
+    const mergedTileIds = ordered.flatMap(p => p.tileIds.filter(id => !ordered.some(other => other !== p && other.tileIds.includes(id))));
+    const target = ordered[0];
+    const label = window.prompt('Name the combined line:', target.label);
+    if (label === null) return;
+    const finalLabel = label.trim() || target.label;
+    const backupLabel = paths.find(p => p.backupLabel)?.backupLabel;
+    updateFreehandPath(target.id, { label: finalLabel, backupLabel, tileIds: mergedTileIds });
+    paths.slice(1).forEach(p => removeFreehandPath(p.id));
+    setHighlightedFreehandPathIds([]);
+  };
 
   const renderPathRow = (load: PathLoad) => {
     const isHighlighted = highlightedFreehandPathIds.includes(load.path.id);
@@ -116,7 +135,7 @@ export function WiringLoadPreview() {
       <div
         key={load.path.id}
         className={`flex items-center gap-2 rounded-md border px-3 py-2 text-sm transition-colors cursor-pointer hover:bg-muted/50 ${isHighlighted ? 'border-primary bg-primary/5' : ''}`}
-        onClick={() => setHighlightedFreehandPathIds(ids => ids.includes(load.path.id) ? ids.filter(id => id !== load.path.id) : [load.path.id])}
+        onClick={() => setHighlightedFreehandPathIds(ids => ids.includes(load.path.id) ? ids.filter(id => id !== load.path.id) : [...ids, load.path.id])}
       >
         <GripVertical className="size-3.5 text-muted-foreground shrink-0" />
         <Badge variant="outline" className={`shrink-0 font-medium ${TILE_KIND_COLORS[load.path.kind]}`}>
@@ -124,7 +143,11 @@ export function WiringLoadPreview() {
         </Badge>
         <span className="text-muted-foreground shrink-0">{load.tileCount} tiles</span>
         {load.path.kind === 'power' && (
-          <span className="font-medium shrink-0">{load.loadWatts > 0 ? `${Math.round(load.loadWatts)} W` : '—'}</span>
+          <span className="font-medium shrink-0">
+            {load.loadWatts > 0
+              ? `${Math.round(load.loadWatts)} W · ${load.ampsAt120.toFixed(1)} A @ 120 V · ${load.ampsAt208.toFixed(1)} A @ 208 V`
+              : '—'}
+          </span>
         )}
         {load.path.backupLabel && (
           <span className="text-muted-foreground shrink-0">bk: {load.path.backupLabel}</span>
@@ -165,12 +188,20 @@ export function WiringLoadPreview() {
           {hasAny && (
             <span className="ml-auto text-sm font-normal text-muted-foreground">
               Screen total: {totalDataTiles + totalPowerTiles} tiles wired
-              {totalWatts > 0 && ` · ${Math.round(totalWatts)} W across power circuits`}
+              {totalWatts > 0 && ` · ${Math.round(totalWatts)} W · ${totalAmps120.toFixed(1)} A @ 120 V · ${totalAmps208.toFixed(1)} A @ 208 V`}
             </span>
           )}
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
+        {canMerge && (
+          <div className="flex items-center gap-2 rounded-md border border-primary/30 bg-primary/5 px-3 py-2">
+            <Link2 className="size-4 text-primary shrink-0" />
+            <span className="text-sm">{highlightedFreehandPathIds.length} selected — combine into one line?</span>
+            <Button size="sm" className="ml-auto" onClick={mergeHighlighted}>Combine</Button>
+            <Button size="sm" variant="ghost" onClick={() => setHighlightedFreehandPathIds([])}>Cancel</Button>
+          </div>
+        )}
         {hasAny ? (
           <>
             <div className="space-y-2">
@@ -210,7 +241,7 @@ export function WiringLoadPreview() {
           </>
         ) : (
           <p className="text-sm text-muted-foreground">
-            Use the &ldquo;Data (Draw)&rdquo; or &ldquo;Power (Draw)&rdquo; tools on the Wiring Diagram tab to drag a path across tiles. Each drag becomes one line or circuit and shows its load here.
+            Use the &ldquo;Data (Draw)&rdquo; or &ldquo;Power (Draw)&rdquo; tools on the LED Grid tab to drag a path across tiles. Each drag becomes one line or circuit and shows its load here.
           </p>
         )}
       </CardContent>
