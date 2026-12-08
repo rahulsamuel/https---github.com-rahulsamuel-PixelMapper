@@ -68,6 +68,14 @@ export function LedGrid() {
     activeTool,
     setDragOverlayRef,
     selectedTileIds,
+    freehandPaths,
+    drawingFreehandPath,
+    drawingFreehandKind,
+    handleFreehandMouseDown,
+    handleFreehandMouseMove,
+    handleFreehandMouseUp,
+    handleFreehandCancel,
+    highlightedFreehandPathIds,
     rasterHighlightBounds,
     handleGridMouseDown,
     handleGridMouseMove,
@@ -128,6 +136,10 @@ export function LedGrid() {
         randomizeModuleColors,
         showSliceOffsetLabels,
         selectedTileIds,
+        freehandHighlightTileIds: lastHighlightKey ? lastHighlightKey.split(',').map(Number) : [],
+        freehandHighlightKind: lastHighlightKind,
+        freehandDrawingTileIds: drawingFreehandPath ?? [],
+        freehandDrawingKind: drawingFreehandKind,
         highlightBounds: rasterHighlightBounds,
         topHalfTile,
         bottomHalfTile,
@@ -138,7 +150,7 @@ export function LedGrid() {
         totalGridPixelHeight,
       }, layoutRef.current);
     });
-  }, [currentScreen, tiles, labels, sliceOffsetLabels, sections, effectiveScreenWidth, effectiveScreenHeight, effectiveScreenWidthFromSections, tileColor, tileColorTwo, borderWidth, borderColor, onOffMode, alternatingPixels, showLabels, labelFontSize, labelColor, labelColorMode, labelPosition, showModules, moduleBorderColor, randomizeModuleColors, showSliceOffsetLabels, selectedTileIds, rasterHighlightBounds, topHalfTile, bottomHalfTile, leftHalfTile, rightHalfTile, zoom, totalGridPixelWidth, totalGridPixelHeight]);
+  }, [currentScreen, tiles, labels, sliceOffsetLabels, sections, effectiveScreenWidth, effectiveScreenHeight, effectiveScreenWidthFromSections, tileColor, tileColorTwo, borderWidth, borderColor, onOffMode, alternatingPixels, showLabels, labelFontSize, labelColor, labelColorMode, labelPosition, showModules, moduleBorderColor, randomizeModuleColors, showSliceOffsetLabels, selectedTileIds, rasterHighlightBounds, topHalfTile, bottomHalfTile, leftHalfTile, rightHalfTile, zoom, totalGridPixelWidth, totalGridPixelHeight, freehandPaths, highlightedFreehandPathIds, drawingFreehandPath, drawingFreehandKind]);
 
   useEffect(() => {
     scheduleRedraw();
@@ -208,6 +220,20 @@ export function LedGrid() {
   const heightLabel = dimensionUnit === 'tiles' ? `${effectiveScreenHeight} tiles` : (screenHmm ? fmtLabel(screenHmm) : '');
 
   const isSelectionMode = activeTool === 'delete' || activeTool === 'color';
+  const isFreehandMode = activeTool === 'freehand-power' || activeTool === 'freehand-data';
+
+  const freehandHighlight = useMemo(() => {
+    const ids: number[] = [];
+    for (const p of freehandPaths) {
+      if (highlightedFreehandPathIds.includes(p.id)) ids.push(...p.tileIds);
+    }
+    return ids;
+  }, [freehandPaths, highlightedFreehandPathIds]);
+
+  const lastHighlightKey = freehandHighlight.join(',');
+  const lastHighlightKind = freehandHighlight.length
+    ? (freehandPaths.find(p => highlightedFreehandPathIds.includes(p.id))?.kind ?? null)
+    : null;
 
   const handleCanvasClick = useCallback((e: React.MouseEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current;
@@ -248,12 +274,12 @@ export function LedGrid() {
         <canvas
           ref={canvasRef}
           className="absolute inset-0"
-          style={{ cursor: isSelectionMode ? 'crosshair' : 'pointer' }}
-          onClick={!isSelectionMode ? handleCanvasClick : undefined}
-          onMouseDown={isSelectionMode ? handleGridMouseDown : undefined}
-          onMouseMove={isSelectionMode ? handleGridMouseMove : undefined}
-          onMouseUp={isSelectionMode ? handleGridMouseUp : undefined}
-          onMouseLeave={isSelectionMode ? handleGridMouseUp : undefined}
+          onClick={!isSelectionMode && !isFreehandMode ? handleCanvasClick : undefined}
+          onMouseDown={isSelectionMode ? handleGridMouseDown : isFreehandMode ? handleFreehandMouseDown : undefined}
+          onMouseMove={isSelectionMode ? handleGridMouseMove : isFreehandMode ? handleFreehandMouseMove : undefined}
+          onMouseUp={isSelectionMode ? handleGridMouseUp : isFreehandMode ? handleFreehandMouseUp : undefined}
+          onMouseLeave={isSelectionMode ? handleGridMouseUp : isFreehandMode ? handleFreehandCancel : undefined}
+          style={{ cursor: isSelectionMode || isFreehandMode ? 'crosshair' : 'pointer' }}
           role="grid"
           aria-label={`LED grid ${effectiveScreenWidth} x ${effectiveScreenHeight}`}
         />

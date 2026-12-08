@@ -27,6 +27,10 @@ export interface GridRenderParams {
   randomizeModuleColors: boolean;
   showSliceOffsetLabels: boolean;
   selectedTileIds: number[];
+  freehandHighlightTileIds?: number[];
+  freehandHighlightKind?: 'data' | 'power' | null;
+  freehandDrawingTileIds?: number[];
+  freehandDrawingKind?: 'data' | 'power' | null;
   highlightBounds: { minX: number; minY: number; maxX: number; maxY: number } | null;
   topHalfTile: boolean;
   bottomHalfTile: boolean;
@@ -227,6 +231,10 @@ export function renderGridToCanvas(
   }
 
   const selectedSet = new Set(params.selectedTileIds);
+  const freehandCommitted = params.freehandHighlightTileIds?.length ? new Set(params.freehandHighlightTileIds) : null;
+  const freehandDrawing = params.freehandDrawingTileIds?.length ? new Set(params.freehandDrawingTileIds) : null;
+  const freehandCommittedColor = params.freehandHighlightKind === 'power' ? 'rgba(234, 179, 8, 0.95)' : 'rgba(59, 130, 246, 0.95)';
+  const freehandDrawingColor = params.freehandDrawingKind === 'power' ? 'rgba(234, 179, 8, 0.95)' : 'rgba(59, 130, 246, 0.95)';
   const highlightRects: [number, number, number, number][] = [];
 
   const drawTile = (
@@ -323,6 +331,19 @@ export function renderGridToCanvas(
       ctx.strokeStyle = 'rgb(59, 130, 246)';
       ctx.lineWidth = 2 * z;
       ctx.strokeRect(sx + 1, sy + 1, sw - 2, sh - 2);
+    }
+
+    if (freehandCommitted?.has(tile.id)) {
+      ctx.strokeStyle = freehandCommittedColor;
+      ctx.lineWidth = 3 * z;
+      ctx.strokeRect(sx + 2 * z, sy + 2 * z, sw - 4 * z, sh - 4 * z);
+    }
+    if (freehandDrawing?.has(tile.id)) {
+      ctx.fillStyle = params.freehandDrawingKind === 'power' ? 'rgba(234, 179, 8, 0.35)' : 'rgba(59, 130, 246, 0.35)';
+      ctx.fillRect(sx, sy, sw, sh);
+      ctx.strokeStyle = freehandDrawingColor;
+      ctx.lineWidth = 3 * z;
+      ctx.strokeRect(sx + 2 * z, sy + 2 * z, sw - 4 * z, sh - 4 * z);
     }
   };
 

@@ -23,6 +23,8 @@ const PowerControls = lazy(() => import("../pixel-mapper/power-controls").then(m
 const ColorToolControls = lazy(() => import("../pixel-mapper/color-tool-controls").then(m => ({ default: m.ColorToolControls })));
 const ManualPowerWiringModal = lazy(() => import("../pixel-mapper/manual-power-wiring-modal").then(m => ({ default: m.ManualPowerWiringModal })));
 const ManualDataWiringModal = lazy(() => import("../pixel-mapper/manual-data-wiring-modal").then(m => ({ default: m.ManualDataWiringModal })));
+const WiringLoadPreview = lazy(() => import("./wiring-load-preview").then(m => ({ default: m.WiringLoadPreview })));
+const FreehandLabelDialog = lazy(() => import("./freehand-label-dialog").then(m => ({ default: m.FreehandLabelDialog })));
 const DeliverablesView = lazy(() => import("./deliverables-view").then(m => ({ default: m.DeliverablesView })));
 const EquipmentView = lazy(() => import("./equipment-view").then(m => ({ default: m.EquipmentView })));
 const TestVideoView = lazy(() => import("./test-video-view").then(m => ({ default: m.TestVideoView })));
@@ -109,6 +111,7 @@ export function PixelMapLayout({ onlineUsers = [], onShareClick, projectSwitcher
     zoom, setZoom, activeBounds, deletedCount, coloredCount, restoreDeletedTiles, resetAllColors, activeTool, setActiveTool, rasterMapConfig, activeTab, setActiveTab, topHalfTile, bottomHalfTile, leftHalfTile, rightHalfTile, effectiveScreenHeight, effectiveScreenWidth, effectiveScreenWidthFromSections, isWiringMirrored, setIsWiringMirrored, wiringData, showDataLabels, showPowerLabels, sections,
     isManualPowerModalOpen, setIsManualPowerModalOpen, selectedTileForPower, applyManualPowerWiring,
     isManualDataModalOpen, setIsManualDataModalOpen, selectedTileForData, applyManualDataWiring, createDataGroupFromStart,
+    handleFreehandCancel,
     isSyncing,
     pixelMapMode,
     setPixelMapMode,
@@ -218,8 +221,9 @@ export function PixelMapLayout({ onlineUsers = [], onShareClick, projectSwitcher
   );
 
   const handleTabChange = (tab: string) => {
-    if (tab === 'wiring' && (activeTool === 'delete' || activeTool === 'color')) {
+    if (tab === 'wiring' && (activeTool === 'delete' || activeTool === 'color' || activeTool === 'freehand-power' || activeTool === 'freehand-data')) {
       setActiveTool('label');
+      if (activeTool === 'freehand-power' || activeTool === 'freehand-data') handleFreehandCancel();
     }
     if (tab !== 'wiring' && (activeTool === 'power' || activeTool === 'data')) {
       setActiveTool('label');
@@ -329,6 +333,9 @@ export function PixelMapLayout({ onlineUsers = [], onShareClick, projectSwitcher
             }
           }}
         />
+      </Suspense>
+      <Suspense fallback={null}>
+        <FreehandLabelDialog />
       </Suspense>
       <AlertDialog open={showAdvancedPrompt} onOpenChange={setShowAdvancedPrompt}>
         <AlertDialogContent>
@@ -768,6 +775,11 @@ export function PixelMapLayout({ onlineUsers = [], onShareClick, projectSwitcher
                   <LedGrid />
                   <RemoteCursors onlineUsers={onlineUsers} />
                 </div>
+                {activeTab === 'grid' && (
+                  <Suspense fallback={null}>
+                    <WiringLoadPreview />
+                  </Suspense>
+                )}
               </TabsContent>
               <TabsContent value="wiring" className="mt-0 p-8">
                 <div className="inline-block" style={{ width: fullGridWidth * zoom, height: fullGridHeight * zoom }}>

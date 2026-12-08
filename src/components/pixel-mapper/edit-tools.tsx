@@ -3,7 +3,7 @@
 import { memo } from 'react';
 import { usePixelMap } from "@/contexts/pixel-map-context";
 import { Button } from "@/components/ui/button";
-import { Palette, Trash2, Bolt, GitBranch, Eraser, Undo2 } from "lucide-react";
+import { Palette, Trash2, Bolt, GitBranch, Eraser, Undo2, MousePointerSquareDashed, Waypoints } from "lucide-react";
 
 function EditToolsInner() {
   const {
@@ -55,6 +55,24 @@ function EditToolsInner() {
       >
         <GitBranch className="mr-2" />
         Data
+      </Button>
+      <Button
+        variant={!onWiringTab && activeTool === 'freehand-data' ? 'secondary' : 'outline'}
+        onClick={() => setActiveTool(activeTool === 'freehand-data' ? 'delete' : 'freehand-data')}
+        size="sm"
+        disabled={onWiringTab}
+      >
+        <Waypoints className="mr-2" />
+        Data (Draw)
+      </Button>
+      <Button
+        variant={!onWiringTab && activeTool === 'freehand-power' ? 'secondary' : 'outline'}
+        onClick={() => setActiveTool(activeTool === 'freehand-power' ? 'delete' : 'freehand-power')}
+        size="sm"
+        disabled={onWiringTab}
+      >
+        <MousePointerSquareDashed className="mr-2" />
+        Power (Draw)
       </Button>
       <Button
         variant="outline"

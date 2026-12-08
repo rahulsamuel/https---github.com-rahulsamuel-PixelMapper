@@ -49,7 +49,17 @@ export interface ActiveBounds {
   maxY: number;
 }
 
-export type ActiveTool = 'delete' | 'label' | 'color' | 'power' | 'data';
+export type ActiveTool = 'delete' | 'label' | 'color' | 'power' | 'data' | 'freehand-power' | 'freehand-data';
+export type FreehandTool = 'freehand-power' | 'freehand-data';
+export type GridTool = ActiveTool;
+
+export interface FreehandPath {
+  id: string;
+  kind: 'data' | 'power';
+  label: string;
+  backupLabel?: string;
+  tileIds: number[];
+}
 export type LabelFormat = 'none' | 'sequential' | 'row-col' | 'dmx-style' | 'row-letter-col-number';
 export type LabelPosition = 'top-left' | 'top-right' | 'top-center' | 'center' | 'bottom-left' | 'bottom-right' | 'bottom-center';
 export type LabelColorMode = 'single' | 'auto';
@@ -254,6 +264,7 @@ export interface Screen {
   outputResolutionPreset: 'content' | '1920x1080' | '3840x2160' | '4096x2160' | 'custom';
   outputResolutionWidth: number;
   outputResolutionHeight: number;
+  freehandPaths?: FreehandPath[];
 }
 
 export interface CalculatorTabData {
@@ -433,6 +444,23 @@ export interface PixelMapState extends Omit<Screen, 'id' | 'name' | 'zoomLevels'
   handleGridMouseDown: (e: React.MouseEvent<HTMLElement>) => void;
   handleGridMouseMove: (e: React.MouseEvent<HTMLElement>) => void;
   handleGridMouseUp: () => void;
+  freehandPaths: FreehandPath[];
+  addFreehandPath: (kind: 'data' | 'power', label: string, tileIds: number[], backupLabel?: string) => void;
+  updateFreehandPath: (id: string, updates: Partial<Pick<FreehandPath, 'label' | 'backupLabel'>>) => void;
+  removeFreehandPath: (id: string) => void;
+  clearFreehandPaths: (kind?: 'data' | 'power') => void;
+  drawingFreehandPath: number[] | null;
+  drawingFreehandKind: 'data' | 'power' | null;
+  handleFreehandMouseDown: (e: React.MouseEvent<HTMLElement>) => void;
+  handleFreehandMouseMove: (e: React.MouseEvent<HTMLElement>) => void;
+  handleFreehandMouseUp: () => void;
+  handleFreehandCancel: () => void;
+  isFreehandLabelDialogOpen: boolean;
+  pendingFreehandPath: { kind: 'data' | 'power'; tileIds: number[] } | null;
+  submitFreehandLabel: (label: string, backupLabel?: string) => void;
+  cancelFreehandLabel: () => void;
+  highlightedFreehandPathIds: string[];
+  setHighlightedFreehandPathIds: Dispatch<SetStateAction<string[]>>;
   restoreDeletedTiles: () => void;
   resetAllColors: () => void;
   deletedCount: number;

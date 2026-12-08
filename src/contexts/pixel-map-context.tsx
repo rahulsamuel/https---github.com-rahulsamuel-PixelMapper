@@ -30,8 +30,10 @@ import type {
   ScreenSection, Screen, CalculatorTabData, PowerDataTabData,
   RackDrawingTabData, ProcessorEntry, DataPortEntry, PowerPortEntry,
   FiberBoxEntry, ScreenDevice, CableRun, GearConfig, ProjectData, PixelMapState, WiringGroup,
+  FreehandPath,
 } from "./pixel-map-types";
 
+import { computeGridLayout, hitTestTile } from "@/components/pixel-map/canvas-grid-renderer";
 import { formatFractionalInch, trackEvent, repositionDefaultLogo, createNewScreen } from "./pixel-map-helpers";
 import { rebuildWiringGroups, removeWiringGroup, replaceScreenWiring, getTileCoordsFromStart, formatGroupLabel } from "@/lib/wiring-groups";
 
@@ -1591,6 +1593,125 @@ const handleRightHalfTileChange = (add: boolean) => {
       setTiles(prev => prev.map(tile => ids.includes(tile.id) ? { ...tile, color: currentScreen.brushColor, deleted: false } : tile));
     }
   }, [effectiveScreenWidth, effectiveScreenHeight, leftHalfTile, rightHalfTile, topHalfTile, bottomHalfTile, dimensions, currentScreen.activeTool, currentScreen.brushColor, currentScreen.tiles, currentScreen.sections, setTiles, zoom]);
+
+  const [isFreehandLabelDialogOpen, setFreehandLabelDialogOpen] = useState(false);
+  const [pendingFreehandPath, setPendingFreehandPath] = useState<{ kind: 'data' | 'power'; tileIds: number[] } | null>(null);
+  const [highlightedFreehandPathIds, setHighlightedFreehandPathIds] = useState<string[]>([]);
+  const [drawingFreehandPath, setDrawingFreehandPath] = useState<number[] | null>(null);
+  const freehandDragRef = useRef<{ active: boolean } | null>(null);
+  const freehandRafRef = useRef<number | null>(null);
+  const pendingFreehandPathRef = useRef<{ kind: 'data' | 'power'; tileIds: number[] } | null>(null);
+
+  const addFreehandPath = useCallback((kind: 'data' | 'power', label: string, tileIds: number[], backupLabel?: string) => {
+    updateCurrentScreen(screen => ({
+      ...screen,
+      freehandPaths: [...(screen.freehandPaths ?? []), { id: crypto.randomUUID(), kind, label, backupLabel, tileIds }],
+    }));
+  }, [updateCurrentScreen]);
+
+  const updateFreehandPath = useCallback((id: string, updates: Partial<Pick<FreehandPath, 'label' | 'backupLabel'>>) => {
+    updateCurrentScreen(screen => ({
+      ...screen,
+      freehandPaths: (screen.freehandPaths ?? []).map(p => p.id === id ? { ...p, ...updates } : p),
+    }));
+  }, [updateCurrentScreen]);
+
+  const removeFreehandPath = useCallback((id: string) => {
+    updateCurrentScreen(screen => ({
+      ...screen,
+      freehandPaths: (screen.freehandPaths ?? []).filter(p => p.id !== id),
+    }));
+  }, [updateCurrentScreen]);
+
+  const clearFreehandPaths = useCallback((kind?: 'data' | 'power') => {
+    updateCurrentScreen(screen => ({
+      ...screen,
+      freehandPaths: kind ? (screen.freehandPaths ?? []).filter(p => p.kind !== kind) : [],
+    }));
+  }, [updateCurrentScreen]);
+
+  const freehandLayout = useMemo(
+    () => computeGridLayout(currentScreen, currentScreen.sections, effectiveScreenWidth, effectiveScreenHeight, currentScreen.sections.length > 0),
+    [currentScreen, effectiveScreenWidth, effectiveScreenHeight]
+  );
+
+  const hitFreehandTile = useCallback((e: React.MouseEvent<HTMLElement>): { id: number; index: number } | null => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const gridX = (e.clientX - rect.left) / zoom;
+    const gridY = (e.clientY - rect.top) / zoom;
+    const index = hitTestTile(gridX, gridY, freehandLayout, effectiveScreenWidth, effectiveScreenHeight, currentScreen.sections.length > 0, currentScreen.sections);
+    if (index === null) return null;
+    const tile = currentScreen.tiles[index];
+    if (!tile || tile.deleted) return null;
+    return { id: tile.id, index };
+  }, [zoom, effectiveScreenWidth, effectiveScreenHeight, currentScreen, freehandLayout]);
+
+  const handleFreehandMouseDown = useCallback((e: React.MouseEvent<HTMLElement>) => {
+    const kind = currentScreen.activeTool === 'freehand-power' ? 'power' : currentScreen.activeTool === 'freehand-data' ? 'data' : null;
+    if (!kind || e.button !== 0) return;
+    const hit = hitFreehandTile(e);
+    if (!hit) return;
+    freehandDragRef.current = { active: true };
+    pendingFreehandPathRef.current = { kind, tileIds: [hit.id] };
+    setDrawingFreehandPath([hit.id]);
+    setHighlightedFreehandPathIds([]);
+  }, [currentScreen.activeTool, hitFreehandTile]);
+
+  const handleFreehandMouseMove = useCallback((e: React.MouseEvent<HTMLElement>) => {
+    if (!freehandDragRef.current?.active || !pendingFreehandPathRef.current) return;
+    const hit = hitFreehandTile(e);
+    if (!hit) return;
+    const path = pendingFreehandPathRef.current;
+    if (path.tileIds[path.tileIds.length - 1] === hit.id) return;
+    if (path.tileIds.includes(hit.id)) return;
+    path.tileIds.push(hit.id);
+    if (freehandRafRef.current !== null) return;
+    freehandRafRef.current = requestAnimationFrame(() => {
+      freehandRafRef.current = null;
+      setDrawingFreehandPath([...path.tileIds]);
+    });
+  }, [hitFreehandTile]);
+
+  const handleFreehandMouseUp = useCallback(() => {
+    if (freehandRafRef.current !== null) {
+      cancelAnimationFrame(freehandRafRef.current);
+      freehandRafRef.current = null;
+    }
+    if (!freehandDragRef.current?.active) return;
+    freehandDragRef.current = null;
+    const path = pendingFreehandPathRef.current;
+    setDrawingFreehandPath(null);
+    if (!path || path.tileIds.length === 0) {
+      pendingFreehandPathRef.current = null;
+      return;
+    }
+    pendingFreehandPathRef.current = path;
+    setPendingFreehandPath(path);
+    setFreehandLabelDialogOpen(true);
+  }, []);
+
+  const handleFreehandCancel = useCallback(() => {
+    freehandDragRef.current = null;
+    pendingFreehandPathRef.current = null;
+    setDrawingFreehandPath(null);
+  }, []);
+
+  const submitFreehandLabel = useCallback((label: string, backupLabel?: string) => {
+    const path = pendingFreehandPathRef.current;
+    if (path) {
+      addFreehandPath(path.kind, label, path.tileIds, backupLabel);
+    }
+    pendingFreehandPathRef.current = null;
+    setPendingFreehandPath(null);
+    setFreehandLabelDialogOpen(false);
+    setActiveTool('label');
+  }, [addFreehandPath]);
+
+  const cancelFreehandLabel = useCallback(() => {
+    pendingFreehandPathRef.current = null;
+    setPendingFreehandPath(null);
+    setFreehandLabelDialogOpen(false);
+  }, []);
 
   const restoreDeletedTiles = useCallback(() => {
     setTiles((prev) => prev.map((tile) => ({ ...tile, deleted: false })));
@@ -3865,6 +3986,9 @@ const handleRightHalfTileChange = (add: boolean) => {
     removeRemoteScreen,
   });
 
+  const freehandPaths = currentScreen.freehandPaths ?? [];
+  const drawingFreehandKind = pendingFreehandPathRef.current?.kind ?? (currentScreen.activeTool === 'freehand-power' ? 'power' : currentScreen.activeTool === 'freehand-data' ? 'data' : null);
+
   const value: PixelMapState = {
     appState,
     gridRef,
@@ -3897,6 +4021,23 @@ const handleRightHalfTileChange = (add: boolean) => {
     handleGridMouseDown,
     handleGridMouseMove,
     handleGridMouseUp,
+    freehandPaths,
+    addFreehandPath,
+    updateFreehandPath,
+    removeFreehandPath,
+    clearFreehandPaths,
+    drawingFreehandPath,
+    drawingFreehandKind,
+    handleFreehandMouseDown,
+    handleFreehandMouseMove,
+    handleFreehandMouseUp,
+    handleFreehandCancel,
+    isFreehandLabelDialogOpen,
+    pendingFreehandPath,
+    submitFreehandLabel,
+    cancelFreehandLabel,
+    highlightedFreehandPathIds,
+    setHighlightedFreehandPathIds,
     restoreDeletedTiles,
     resetAllColors,
     deletedCount,
