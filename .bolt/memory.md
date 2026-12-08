@@ -13,6 +13,7 @@
 - **Projects tab (implemented)**: per-row Export button (full JSON backup, re-importable), search bar filtering by project name, rows-per-page filter (5/10/20, default 5), login-screen spinner while the projects list prefetches (minimum 2 seconds).
 - **Freehand wiring feature (implemented)**: users draw connected wiring segments (data and power); power circuits show tile counts with watts and amps; segments can be combined into named lines.
 - Wiring diagrams support both data and power lines coexisting on the same canvas; separate visibility switches control which kind is shown at a time.
+- Data-line wiring rows now surface **pixel load capacity as a percentage** derived from the LED Calculator tab's saved configuration (see Decisions).
 
 ## Brand personality & voice
 
@@ -36,11 +37,12 @@
 - **Post-login landing (implemented)**: every signed-in user lands on the **Projects** tab; deep links take precedence.
 - **Login spinner (implemented)**: full-screen spinner on the login screen while projects prefetch; navigation after minimum 2 seconds and fetch complete.
 - **Projects list (implemented)**: always-visible name search; rows-per-page selector (5/10/20, default 5, resets to page 1 on change); "Showing X-Y of Z" reflects filtered list.
-- **Freehand wiring preview (implemented)**: each power circuit row shows watts plus amps at 120 V and 208 V (e.g. "480 W · 4.0 A @ 120 V · 2.3 A @ 208 V"); screen total matches for feeder sizing at either voltage. Selecting two or more rows of the same kind reveals a "Combine" bar; confirming with a name merges segments into one line (tiles joined in drawing order, duplicates dropped, one backup label carries over). Clicking rows toggles grid highlighting.
+- **Freehand wiring preview (implemented)**: each power circuit row shows watts plus amps at 120 V and 208 V; screen total matches for feeder sizing at either voltage. Selecting two or more rows of the same kind reveals a "Combine" bar; confirming with a name merges segments into one line. Clicking rows toggles grid highlighting.
+- **Pixel load percentage on data lines (implemented)**: each data-line row shows LED pixel count and percentage of one data port's capacity, computed from the saved LED Calculator config (processor capacity, refresh rate, bit-depth adjustments, LED product resolution). Rows over 100% get an over-capacity warning style; if calculator capacity is unconfigured, the row indicates capacity is unavailable.
 - **Wiring badges (implemented)**: short labels (A1, B1, P1) render as perfect circles; longer labels stay as readable pills. Canvas shows the **primary/main label**; backup label appears only in preview, not on the drawing.
 - **Backup badge placement (implemented)**: main badge on the first tile, backup badge on the **last tile** of the chain; both included in exports.
 - **Label edit dialog (implemented)**: pencil icon opens an in-app modal for editing line labels — data lines have separate main and backup fields; power circuits have a single circuit-label field.
-- **Per-line colors (implemented)**: each newly drawn data/power line gets an auto-picked color from kind-specific palettes (data: blues/cyans/violets; power: ambers/oranges/reds); color persists with the line and applies to canvas badges/arrows, edit dialog (color swatch + picker), preview row dots, and PNG/composite exports. Pre-existing lines keep kind colors until edited. Backup badge keeps its separate backup-port color.
+- **Per-line colors (implemented, revised)**: each newly drawn data/power line gets an auto-picked color from kind-specific palettes (data: blues/cyans/violets; power: ambers/oranges/reds). Palettes were expanded to **12 stronger colors with no repeat until all palette colors are used**, ensuring adjacent lines (e.g. D5 vs D6, P1/P3/P4) are visibly distinct. Color persists with the line and applies to canvas badges/arrows, edit dialog (color swatch + picker), preview row dots, and PNG/composite exports. Pre-existing lines keep kind colors until edited. Backup badge keeps its separate backup-port color.
 - **Line delete confirmation (implemented)**: trashcan icon opens in-app confirmation dialog ("Remove data line / power circuit?") with Cancel/Delete, replacing the browser popup.
 - **Projects list caching**: revisits can show cached data (instant tab return); list refetches on sign-in.
 
@@ -53,7 +55,4 @@
 - Technical Document has separate on-screen vs PDF rendering logic sharing the same label/badge behavior.
 - **Activity tracking**: dedicated activity log table with RLS (users write own events, admins read all); payload size-limited.
 - **Rack Drawing (implemented)**: front/rear side-by-side shared sheet; Single/Double-wide selector (Bay A/Bay B); single blocked while Bay B has equipment; height presets 28U/30U/32U plus custom; shrink warning dialog; width/height stored in project data; PNG export (color + B&W) with title block; older projects load as single-wide. Cables/power out of scope.
-- **Properties panel scope decided**: rename/remove only (plus IP editing); no RU/side/bay editing from panel.
-- **IP address is per placed equipment item** (confirmed): entered in properties panel, not the library.
-- **Equipment image proportions**: fix crop ratio at upload time (RU-aware) rather than stretching in the rack.
-- **Equipment categories (implemented, confirmed)**: six starter categories seeded (Processor, Power, Network, Utility, Media, Other); admin can add, rename, and recolor; renaming/recoloring updates all items. Unique category colors enforced in form **and at DB level** (case-insensitive). Category deletion prevented while in use. All 42 exi…
+- **Properties panel scope decided**: rename/remove only (plus I…
