@@ -3955,9 +3955,9 @@ const handleRightHalfTileChange = (add: boolean) => {
       return { cx: centerX, cy: getTileVisualY(y) + rowData[y].height / 2 };
     };
 
-    const drawFreehandLabel = (label: string, kind: 'data' | 'power', center: { cx: number; cy: number }) => {
+    const drawFreehandLabel = (label: string, kind: 'data' | 'power', center: { cx: number; cy: number }, backgroundOverride?: string) => {
       const size = kind === 'data' ? screen.dataLabelSize : screen.powerLabelSize;
-      const background = kind === 'data' ? screen.dataLabelColor : screen.powerLabelColor;
+      const background = backgroundOverride ?? (kind === 'data' ? screen.dataLabelColor : screen.powerLabelColor);
       const foreground = kind === 'data' ? screen.dataLabelTextColor : screen.powerLabelTextColor;
       const isCompactLabel = label.trim().length <= 3;
       ctx.font = `bold ${Math.max(8, size * 0.4)}px sans-serif`;
@@ -3984,7 +3984,16 @@ const handleRightHalfTileChange = (add: boolean) => {
         drawArrow(start.cx, start.cy, end.cx, end.cy, color, gap, size, length);
       }
       const firstCenter = path.tileIds.map(getFreehandCenter).find((center): center is { cx: number; cy: number } => center !== null);
-      if (firstCenter) drawFreehandLabel(path.label, path.kind, firstCenter);
+      if (firstCenter) {
+        const badgeSize = path.kind === 'data' ? screen.dataLabelSize : screen.powerLabelSize;
+        if (path.kind === 'data' && path.backupLabel) {
+          const offset = (badgeSize + 4) / 2;
+          drawFreehandLabel(path.label, path.kind, { cx: firstCenter.cx - offset, cy: firstCenter.cy });
+          drawFreehandLabel(path.backupLabel, path.kind, { cx: firstCenter.cx + offset, cy: firstCenter.cy }, screen.backupDataPortColor);
+        } else {
+          drawFreehandLabel(path.label, path.kind, firstCenter);
+        }
+      }
     }
     
     return canvas;

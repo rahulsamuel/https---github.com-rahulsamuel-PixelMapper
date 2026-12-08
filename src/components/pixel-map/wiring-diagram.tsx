@@ -559,10 +559,10 @@ export function WiringDiagram({
     ctx.clearRect(0, 0, w, h);
     highlightCtx.clearRect(0, 0, w, h);
 
-    const drawLabelBadge = (label: string, kind: 'data' | 'power', center: { cx: number; cy: number }) => {
+    const drawLabelBadge = (label: string, kind: 'data' | 'power', center: { cx: number; cy: number }, backgroundOverride?: string) => {
       if (!label) return;
       const badgeSize = kind === 'data' ? dataLabelSize : powerLabelSize;
-      const background = kind === 'data' ? dataLabelColor : powerLabelColor;
+      const background = backgroundOverride ?? (kind === 'data' ? dataLabelColor : powerLabelColor);
       const foreground = kind === 'data' ? dataLabelTextColor : powerLabelTextColor;
       const isCompactLabel = label.trim().length <= 3;
       const fontSize = Math.max(8, badgeSize * 0.4);
@@ -582,7 +582,7 @@ export function WiringDiagram({
       ctx.textAlign = 'left';
     };
 
-    const drawPath = (tileIds: number[], kind: 'data' | 'power', isHighlighted: boolean, label?: string, showSelection = false) => {
+    const drawPath = (tileIds: number[], kind: 'data' | 'power', isHighlighted: boolean, label?: string, backupLabel?: string, showSelection = false) => {
       const rgb = kind === 'data' ? '59,130,246' : '234,179,8';
       if (showSelection) {
         for (const tileId of tileIds) {
@@ -646,7 +646,15 @@ export function WiringDiagram({
       const firstIndex = tileIds.map(tileId => freehandIndexById.get(tileId)).find(index => index !== undefined);
       if (label && firstIndex !== undefined) {
         const center = getTileCenter(firstIndex);
-        if (center) drawLabelBadge(label, kind, center);
+        if (!center) return;
+        const badgeSize = kind === 'data' ? dataLabelSize : powerLabelSize;
+        if (kind === 'data' && backupLabel) {
+          const offset = (badgeSize + 4) / 2;
+          drawLabelBadge(label, kind, { cx: center.cx - offset, cy: center.cy });
+          drawLabelBadge(backupLabel, kind, { cx: center.cx + offset, cy: center.cy }, backupDataPortColor);
+        } else {
+          drawLabelBadge(label, kind, center);
+        }
       }
     };
 
@@ -654,16 +662,16 @@ export function WiringDiagram({
       const isVisible = path.kind === 'data' ? showDataLayer : showPowerLayer;
       if (!isVisible) continue;
       const isHighlighted = highlightedFreehandPathIds.includes(path.id);
-      drawPath(path.tileIds, path.kind, isHighlighted, path.label, isHighlighted);
+      drawPath(path.tileIds, path.kind, isHighlighted, path.label, path.backupLabel, isHighlighted);
     }
     if (drawingFreehandPath && drawingFreehandKind) {
-      drawPath(drawingFreehandPath, drawingFreehandKind, true, undefined, true);
+      drawPath(drawingFreehandPath, drawingFreehandKind, true, undefined, undefined, true);
     }
   }, [
     tiles, freehandPaths, highlightedFreehandPathIds, drawingFreehandPath, drawingFreehandKind,
     freehandIndexById, visualTileCoordinates, rowData, colData, isWiringMirrored,
     totalGridPixelWidth, totalGridPixelHeight, getTileCenter, showDataLayer, showPowerLayer, dataLabelColor, powerLabelColor,
-    dataLabelTextColor, powerLabelTextColor, dataLabelSize, powerLabelSize,
+    dataLabelTextColor, backupDataPortColor, powerLabelTextColor, dataLabelSize, powerLabelSize,
     arrowGap, powerArrowGap, arrowheadSize, powerArrowheadSize, arrowheadLength, powerArrowheadLength,
   ]);
 
