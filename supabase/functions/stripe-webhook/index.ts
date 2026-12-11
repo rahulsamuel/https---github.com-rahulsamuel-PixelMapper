@@ -249,6 +249,23 @@ Deno.serve(async (req: Request) => {
       });
     }
 
+    const { data: authUserData, error: authUserError } = await admin.auth.admin.getUserById(receipt.user_id);
+    if (authUserError || !authUserData.user?.email) {
+      throw new Error(`Could not resolve account for receipt ${receipt.id}`);
+    }
+
+    const authUser = authUserData.user;
+    const { error: profileError } = await admin.from("users").upsert(
+      {
+        id: authUser.id,
+        email: authUser.email,
+        full_name: typeof authUser.user_metadata?.full_name === "string" ? authUser.user_metadata.full_name || null : null,
+        company: typeof authUser.user_metadata?.company === "string" ? authUser.user_metadata.company || null : null,
+      },
+      { onConflict: "id", ignoreDuplicates: true },
+    );
+    if (profileError) throw profileError;
+
     const items = (receipt.items as ReceiptItem[]).map(item => ({ ...item }));
     for (const item of items) {
       if (item.led_product_id) continue;

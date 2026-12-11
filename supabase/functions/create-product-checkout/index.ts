@@ -140,6 +140,17 @@ Deno.serve(async (req: Request) => {
     const { productFeeCents, processingFeeCents, totalCents } = calculateFees(rows.length);
     const admin = createClient(supabaseUrl, serviceKey);
 
+    const { error: profileError } = await admin.from("users").upsert(
+      {
+        id: user.id,
+        email: user.email,
+        full_name: typeof user.user_metadata?.full_name === "string" ? user.user_metadata.full_name || null : null,
+        company: typeof user.user_metadata?.company === "string" ? user.user_metadata.company || null : null,
+      },
+      { onConflict: "id", ignoreDuplicates: true },
+    );
+    if (profileError) throw profileError;
+
     const { data: receipt, error: insertError } = await admin
       .from("receipts")
       .insert({
