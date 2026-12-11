@@ -33,7 +33,7 @@ function itemRows(receipt: ReceiptPdfData): string {
 
 export function buildReceiptEmail(receipt: ReceiptPdfData): { subject: string; html: string; text: string } {
   const total = formatMoney(receipt.total_cents);
-  const subject = `Your MapMyLED receipt ${receipt.receipt_number}`;
+  const subject = `Payment confirmed — your LED product is ready (${receipt.receipt_number})`;
 
   const html = `<!DOCTYPE html>
 <html>
@@ -64,7 +64,7 @@ export function buildReceiptEmail(receipt: ReceiptPdfData): { subject: string; h
             <tr><td style="height:16px;"></td></tr>
             <tr>
               <td style="background:#ffffff;border-radius:12px;padding:28px;">
-                <p style="margin:0;font-size:14px;color:#6b6b6b;">Receipt from ${BUSINESS_NAME}</p>
+                <p style="margin:0;font-size:14px;color:#6b6b6b;">Payment confirmation from ${BUSINESS_NAME}</p>
                 <p style="margin:8px 0 4px;font-size:36px;font-weight:bold;color:#1a1a1a;">${total}</p>
                 <p style="margin:0;font-size:13px;color:#6b6b6b;">Paid on ${escapeHtml(receipt.date)}</p>
               </td>
@@ -73,7 +73,7 @@ export function buildReceiptEmail(receipt: ReceiptPdfData): { subject: string; h
             <tr>
               <td style="background:#ffffff;border-radius:12px;padding:28px;">
                 <p style="margin:0 0 4px;font-size:16px;font-weight:bold;color:#1a1a1a;">Receipt ${escapeHtml(receipt.receipt_number)}</p>
-                <p style="margin:0 0 16px;font-size:13px;color:#6b6b6b;">Your PDF receipt is attached to this email.</p>
+                <p style="margin:0 0 16px;font-size:13px;color:#6b6b6b;">Thank you — your payment succeeded and your product listing${receipt.items.length === 1 ? " is" : "s are"} now available in My Products. Your PDF receipt is attached.</p>
                 <table role="presentation" width="100%" cellspacing="0" cellpadding="0">${itemRows(receipt)}
                   <tr>
                     <td style="padding:14px 0 0;font-size:15px;font-weight:bold;color:#1a1a1a;">Total</td>
@@ -85,7 +85,7 @@ export function buildReceiptEmail(receipt: ReceiptPdfData): { subject: string; h
                   </tr>
                 </table>
                 <p style="margin:24px 0 0;">
-                  <a href="https://mapmyled.com/receipts" style="display:inline-block;background:#1a1a1a;color:#ffffff;text-decoration:none;font-size:14px;padding:10px 18px;border-radius:8px;">View receipts</a>
+                  <a href="https://mapmyled.com/my-products" style="display:inline-block;background:#1a1a1a;color:#ffffff;text-decoration:none;font-size:14px;padding:10px 18px;border-radius:8px;">View my products</a>
                 </p>
               </td>
             </tr>
@@ -110,14 +110,15 @@ export function buildReceiptEmail(receipt: ReceiptPdfData): { subject: string; h
   );
   lines.push(`Card processing fee: ${formatMoney(receipt.processing_fee_cents)}`);
   const text = [
-    `Receipt from ${BUSINESS_NAME} ${BUSINESS_TAGLINE}`,
+    `Payment confirmation from ${BUSINESS_NAME} ${BUSINESS_TAGLINE}`,
     `${total} paid on ${receipt.date}`,
     "",
     `Receipt ${receipt.receipt_number}`,
     ...lines,
     `Total: ${total}`,
     "",
-    "Your PDF receipt is attached. You can also view receipts at https://mapmyled.com/receipts",
+    "Your payment succeeded and your product listing is now available in My Products.",
+    "Your PDF receipt is attached. You can also view your payment history at https://mapmyled.com/receipts",
   ].join("\n");
 
   return { subject, html, text };

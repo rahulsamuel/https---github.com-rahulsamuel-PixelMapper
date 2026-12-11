@@ -7,8 +7,10 @@ import { Button } from '@/components/ui/button';
 import { useAuth } from '@/contexts/auth-context';
 import { supabase } from '@/lib/supabase/client';
 import { fetchLedProducts, setLedProductVisibility, type LedProduct } from '@/services/supabase';
+import { fetchReceipts } from '@/lib/receipts';
 import { ProductCard, ProductDetailDialog } from '@/components/admin/led-product-admin';
 import { deleteProductAction } from '@/app/products/actions';
+import { PaymentStatusPill } from '@/components/receipts/receipts-view';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -20,10 +22,13 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 
+type PendingProduct = { receiptNumber: string; createdAt: string; manufacturer: string; productName: string };
+
 export function MyProductsView() {
   const { user, loading: authLoading } = useAuth();
   const userId = user?.id;
   const [products, setProducts] = useState<LedProduct[]>([]);
+  const [pending, setPending] = useState<PendingProduct[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -33,9 +38,26 @@ export function MyProductsView() {
 
   useEffect(() => {
     if (!userId) return;
-    fetchLedProducts(supabase, { ownerId: userId, includeOwner: false }).then(({ data, error }) => {
+    Promise.all([
+      fetchLedProducts(supabase, { ownerId: userId, includeOwner: false }),
+      fetchReceipts(),
+    ]).then(([{ data, error }, receiptsResult]) => {
       setProducts(data);
-      setLoadError(error);
+      setLoadError(error || receiptsResult.error);
+      const pendingItems: PendingProduct[] = [];
+      for (const receipt of receiptsResult.data) {
+        if (receipt.status !== 'pending') continue;
+        for (const item of receipt.items) {
+          if (item.led_product_id) continue;
+          pendingItems.push({
+            receiptNumber: receipt.receipt_number,
+            createdAt: receipt.created_at,
+            manufacturer: item.manufacturer,
+            productName: item.product_name,
+          });
+        }
+      }
+      setPending(pendingItems);
       setLoading(false);
     });
   }, [userId]);
@@ -102,9 +124,28 @@ export function MyProductsView() {
       {loadError && <p className="text-sm text-destructive">Could not load your products: {loadError}</p>}
       {actionError && <p className="text-sm text-destructive">{actionError}</p>}
 
-      {!loading && !loadError && products.length === 0 && (
+      {!loading && !loadError && products.length === 0 && pending.length === 0 && (
         <div className="rounded-xl border border-dashed p-10 text-center text-muted-foreground">
           You have not added any products yet.
+        </div>
+      )}
+
+      {pending.length > 0 && (
+        <div className="space-y-2">
+          <h2 className="text-sm font-semibold text-muted-foreground">Awaiting payment confirmation</h2>
+          {pending.map((item, index) => (
+            <div
+              key={`${item.receiptNumber}-${index}`}
+              className="rounded-lg border border-amber-200 bg-amber-50/60 p-3 flex flex-wrap items-center justify-between gap-3"
+            >
+              <div className="min-w-0">
+                <p className="text-sm font-semibold truncate">{item.productName}</p>
+                <p className="text-xs text-muted-foreground truncate">{item.manufacturer}</p>
+                <p className="text-xs text-muted-foreground mt-0.5">Receipt {item.receiptNumber}</p>
+              </div>
+              <PaymentStatusPill status="pending" />
+            </div>
+          ))}
         </div>
       )}
 
@@ -114,6 +155,7 @@ export function MyProductsView() {
             key={product.id}
             product={product}
             editHref={`/my-products/${product.id}/edit`}
+            showStatus
             onView={() => setViewProduct(product)}
             onDelete={product.visibility === 'private' ? () => handleDelete(product) : undefined}
             onToggleVisibility={product.visibility === 'private' ? () => setPublishTarget(product) : undefined}

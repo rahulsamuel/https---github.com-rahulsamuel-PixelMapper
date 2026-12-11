@@ -28,10 +28,27 @@ import {
   ShieldCheck, Sun, Box, Cable, Globe, Lock,
 } from 'lucide-react';
 import Link from 'next/link';
-import { fetchLedProducts, setLedProductVisibility, type LedProduct } from '@/services/supabase';
+import { fetchLedProducts, setLedProductVisibility, type LedProduct, type LedProductPaymentStatus } from '@/services/supabase';
 import { cn } from '@/lib/utils';
 import { supabase } from '@/lib/supabase/client';
 import { deleteProductAction } from '@/app/products/actions';
+
+export function PaymentStatusBadge({ status }: { status: LedProductPaymentStatus }) {
+  const meta: Record<LedProductPaymentStatus, { label: string; className: string }> = {
+    paid: { label: 'Paid', className: 'bg-emerald-100 text-emerald-800' },
+    pending: { label: 'Pending', className: 'bg-amber-100 text-amber-800' },
+    failed: { label: 'Failed', className: 'bg-red-100 text-red-700' },
+  };
+  return (
+    <span className={cn('text-[9px] font-semibold rounded-full px-1.5 py-0.5 uppercase tracking-wide', meta[status].className)}>
+      {meta[status].label}
+    </span>
+  );
+}
+
+function formatProductDate(iso: string): string {
+  return new Date(iso).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+}
 
 // ─── Detail View ────────────────────────────────────────────────────────────
 
@@ -150,10 +167,12 @@ export function ProductDetailDialog({ product, open, onOpenChange }: { product: 
 
 // ─── Product Card ────────────────────────────────────────────────────────────
 
-export function ProductCard({ product, editHref, showOwner = false, onView, onDelete, onToggleVisibility }: {
+export function ProductCard({ product, editHref, showOwner = false, showDate = false, showStatus = false, onView, onDelete, onToggleVisibility }: {
   product: LedProduct;
   editHref: string;
   showOwner?: boolean;
+  showDate?: boolean;
+  showStatus?: boolean;
   onView: () => void;
   onDelete?: () => void;
   onToggleVisibility?: () => void;
@@ -233,6 +252,12 @@ export function ProductCard({ product, editHref, showOwner = false, onView, onDe
             <Badge variant={product.visibility === 'shared' ? 'default' : 'outline'} className="text-[9px] py-0 px-1.5">
               {product.visibility === 'shared' ? 'Public' : 'Private'}
             </Badge>
+            {showStatus && (
+              <PaymentStatusBadge status={product.paymentStatus} />
+            )}
+            {showDate && (
+              <span className="truncate">Added {formatProductDate(product.createdAt)}</span>
+            )}
             {showOwner && (
               <span className="truncate">
                 Added by {product.ownerName ?? product.ownerEmail ?? 'unknown'}
@@ -481,6 +506,8 @@ export function LedProductAdmin() {
                       product={product}
                       editHref={`/admin/products/${product.id}/edit`}
                       showOwner
+                      showDate
+                      showStatus
                       onView={() => setViewProduct(product)}
                       onDelete={() => { setDeleteTarget(product); setDeleteError(null); }}
                       onToggleVisibility={() => handleToggleVisibility(product)}

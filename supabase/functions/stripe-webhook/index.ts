@@ -275,6 +275,8 @@ Deno.serve(async (req: Request) => {
           ...sanitizeProductRow((item.row ?? {}) as Record<string, unknown>),
           created_by: receipt.user_id,
           visibility: "private",
+          receipt_id: receipt.id,
+          payment_status: "paid",
         })
         .select("id")
         .single();

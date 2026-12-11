@@ -37,6 +37,8 @@ export type LedProductData = {
 
 export type LedProductVisibility = 'shared' | 'private';
 
+export type LedProductPaymentStatus = 'paid' | 'pending' | 'failed';
+
 export type LedProduct = LedProductData & {
   id: string;
   createdBy: string | null;
@@ -44,6 +46,8 @@ export type LedProduct = LedProductData & {
   visibility: LedProductVisibility;
   ownerName: string | null;
   ownerEmail: string | null;
+  receiptId: string | null;
+  paymentStatus: LedProductPaymentStatus;
 };
 
 const LED_PRODUCT_WITH_OWNER_SELECT = '*, owner:users!led_products_created_by_fkey(full_name, email)';
@@ -90,6 +94,8 @@ export function mapLedProductRow(product: Record<string, unknown>): LedProduct {
     visibility: (product.visibility as LedProductVisibility) ?? 'shared',
     ownerName: owner?.full_name ?? null,
     ownerEmail: owner?.email ?? null,
+    receiptId: (product.receipt_id as string | null) ?? null,
+    paymentStatus: ((product.payment_status as LedProductPaymentStatus) ?? 'paid'),
   };
 }
 

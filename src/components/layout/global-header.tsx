@@ -146,7 +146,7 @@ export function GlobalHeader() {
                   </DropdownMenuItem>
                   <DropdownMenuItem onClick={() => router.push('/receipts')}>
                     <Receipt className="mr-2 h-4 w-4" />
-                    <span>Receipts</span>
+                    <span>Payment History</span>
                   </DropdownMenuItem>
                   {user?.email === 'rahulsamuel@gmail.com' && (
                     <DropdownMenuSub>
@@ -244,7 +244,7 @@ export function GlobalHeader() {
                     isActive('/receipts') ? 'bg-primary/12 text-primary font-medium' : 'text-muted-foreground hover:text-foreground hover:bg-muted'
                   )}>
                     <Receipt className="h-3.5 w-3.5" />
-                    Receipts
+                    Payment History
                   </div>
                 </Link>
                 <button
