@@ -172,7 +172,9 @@ export function ResultsDisplay({ results, formState, product, products, title, p
         value: `${formatNumber(results.currentDraw.max, 2)} A / ${formatNumber(results.currentDraw.avg, 2)} A`,
       },
     });
-    const fileName = title.normalize("NFKC").toUpperCase().replace(/[\\/:*?"<>|]/g, "").trim() || "LED CALCULATOR";
+    const sanitize = (value: string) => value.normalize("NFKC").toUpperCase().replace(/[\\/:*?"<>|]/g, "").trim();
+    const screenPart = screenName?.trim() ? `_${sanitize(screenName)}` : "";
+    const fileName = `${sanitize(title) || "LED CALCULATOR"}${screenPart}` || "LED CALCULATOR";
     pdf.save(`${fileName}.pdf`);
   };
   
