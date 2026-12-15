@@ -192,7 +192,7 @@ export function CalculatorForm({ products, formState, onFormChange, selectedProd
       
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div className="space-y-2">
-          <Label htmlFor="screen-width">Screen Width (tiles)</Label>
+          <Label htmlFor="screen-width">Screen Width (full tiles)</Label>
           <Input 
             id="screen-width" 
             type="number" 
@@ -203,7 +203,7 @@ export function CalculatorForm({ products, formState, onFormChange, selectedProd
           />
         </div>
         <div className="space-y-2">
-          <Label htmlFor="screen-height">Screen Height (tiles)</Label>
+          <Label htmlFor="screen-height">Screen Height (full tiles)</Label>
           <Input 
             id="screen-height" 
             type="number" 
@@ -242,8 +242,13 @@ export function CalculatorForm({ products, formState, onFormChange, selectedProd
           <p className="text-xs text-muted-foreground">Half tiles from the Pixel Map screen are included in the results.</p>
         ) : null}
       </div>
+      {tileMetrics.hasHalfTiles && (
+        <p className="text-xs text-muted-foreground">
+          Calculated screen size: {tileMetrics.effectiveWidthTiles.toFixed(1).replace('.0', '')} x {tileMetrics.effectiveHeightTiles.toFixed(1).replace('.0', '')} tiles (MIXED)
+        </p>
+      )}
       {lockedToScreen && (
-        <p className="text-xs text-muted-foreground">Name and size come from the Pixel Map project.</p>
+        <p className="text-xs text-muted-foreground">Name and full-tile size come from the Pixel Map project.</p>
       )}
     </div>
   )

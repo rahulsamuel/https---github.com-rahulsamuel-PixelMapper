@@ -424,7 +424,7 @@ export function hitTestTile(
       const section = sections[si];
       const isFirstSection = si === 0;
       const isLastSection = si === sections.length - 1;
-      const sectionColumns = section.columnCount + (isFirstSection && sections.length > 0 ? 1 : 0) + (isLastSection && sections.length > 0 ? 1 : 0);
+      const sectionColumns = section.columnCount + (isFirstSection && leftHalfTile ? 1 : 0) + (isLastSection && rightHalfTile ? 1 : 0);
       const leftHalf = isFirstSection && leftHalfTile;
       const rightHalf = isLastSection && rightHalfTile;
       const sectionX = layout.sectionPixelXOffsets[si] ?? 0;

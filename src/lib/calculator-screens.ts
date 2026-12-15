@@ -16,11 +16,8 @@ export function getScreenSetupNotice(screen: Screen, productId: string | null): 
   return null;
 }
 
-export function buildCalculatorTitle(projectName: string, screenName?: string | null): string {
-  const project = projectName.trim();
-  const screen = screenName?.trim();
-  if (project && screen) return `${project} - ${screen}`;
-  return project || "LED Calculator";
+export function buildCalculatorTitle(projectName: string, _screenName?: string | null): string {
+  return projectName.trim() || "LED Calculator";
 }
 
 export interface CalculatorTileMetrics {
@@ -35,6 +32,7 @@ export interface CalculatorTileMetrics {
   halfHeightTileCount: number;
   totalTileCount: number;
   halfEquivalentTileCount: number;
+  halfTilePieceCount: number;
   hasHalfTiles: boolean;
 }
 
@@ -65,8 +63,9 @@ export function getCalculatorTileMetrics(
   const effectiveHeightTiles = fullHeightTiles + heightHalfCount * 0.5;
   const fullTileCount = fullWidthTiles * fullHeightTiles;
   const halfWidthTileCount = widthHalfCount * effectiveGridHeight;
-  const halfHeightTileCount = fullWidthTiles * heightHalfCount;
+  const halfHeightTileCount = heightHalfCount * effectiveGridWidth;
   const totalTileCount = effectiveGridWidth * effectiveGridHeight;
+  const halfTilePieceCount = halfWidthTileCount + halfHeightTileCount;
   const halfEquivalentTileCount = effectiveWidthTiles * effectiveHeightTiles - fullTileCount;
 
   return {
@@ -81,6 +80,7 @@ export function getCalculatorTileMetrics(
     halfHeightTileCount,
     totalTileCount,
     halfEquivalentTileCount,
+    halfTilePieceCount,
     hasHalfTiles: widthHalfCount > 0 || heightHalfCount > 0,
   };
 }

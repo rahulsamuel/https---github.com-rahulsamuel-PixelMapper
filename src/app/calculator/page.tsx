@@ -69,6 +69,7 @@ interface CalculatedResults {
     halfWeightKg: number;
     fullPower: { max: number; avg: number };
     halfPower: { max: number; avg: number };
+    effectiveTileUnits: number;
 }
 
 function greatestCommonDivisor(a: number, b: number): number {
@@ -261,6 +262,7 @@ export default function CalculatorPage() {
             halfWeightKg,
             fullPower: { max: fullPower.totalMaxW, avg: fullPower.totalAvgW },
             halfPower: { max: halfPower.totalMaxW, avg: halfPower.totalAvgW },
+            effectiveTileUnits: tileMetrics.effectiveWidthTiles * tileMetrics.effectiveHeightTiles,
         };
     }, [activeScreen, formState, selectedProduct, screenNotice]);
 

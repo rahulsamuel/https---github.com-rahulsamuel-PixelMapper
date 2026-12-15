@@ -23,6 +23,11 @@ export interface CalculatorPdfData {
   tileConfig: string;
   fullTiles?: string;
   halfTiles?: string;
+  tileSpecs?: {
+    full?: string;
+    halfWidth?: string;
+    halfHeight?: string;
+  };
   aspectRatio: string;
   dimensionsMetric: string;
   dimensionsImperial: string;
@@ -58,19 +63,11 @@ function drawHeader(pdf: JsPDFType, data: CalculatorPdfData): void {
   pdf.setFont("helvetica", "bold");
   pdf.setFontSize(20);
   pdf.setTextColor(255, 255, 255);
-  pdf.text(data.title.normalize("NFKC"), MARGIN, 17);
-
-  const projectLabel = data.projectName?.trim() || "Manual entry";
-  const screenLabel = data.screenName?.trim() || "Manual entry";
-  const subtitle = `${projectLabel} · ${screenLabel}`.normalize("NFKC");
-  pdf.setFont("helvetica", "normal");
-  pdf.setFontSize(10);
-  pdf.setTextColor(...HEADER_MUTED);
-  pdf.text(subtitle, MARGIN, 24);
+  pdf.text((data.projectName?.trim() || data.title).normalize("NFKC"), MARGIN, 17);
 
   pdf.setDrawColor(...HEADER_LINE);
   pdf.setLineWidth(0.3);
-  pdf.line(MARGIN, 29, PAGE_W - MARGIN, 29);
+  pdf.line(MARGIN, 25, PAGE_W - MARGIN, 25);
 
   const gridFields: Field[] = [
     { label: "SCREEN", value: data.screenName?.trim() || "Manual entry" },
@@ -105,21 +102,28 @@ function drawCard(pdf: JsPDFType, x: number, y: number, w: number, h: number, he
 function drawFields(pdf: JsPDFType, x: number, y: number, w: number, fields: Field[], columns = 2): number {
   const colW = (w - 12) / columns;
   let rowY = y;
-  fields.forEach((field, i) => {
-    const col = i % columns;
-    const fx = x + 6 + col * colW;
-    if (col === 0 && i > 0) rowY += 13;
-    pdf.setFont("helvetica", "normal");
-    pdf.setFontSize(8.5);
-    pdf.setTextColor(...MUTED);
-    pdf.text(field.label, fx, rowY);
-    pdf.setFont("helvetica", "bold");
-    pdf.setFontSize(10.5);
-    pdf.setTextColor(...INK);
-    const lines = pdf.splitTextToSize(field.value.normalize("NFKC"), colW - 4) as string[];
-    pdf.text(lines, fx, rowY + 5);
-  });
-  return rowY + 13;
+  for (let row = 0; row < Math.ceil(fields.length / columns); row++) {
+    const rowFields = fields.slice(row * columns, (row + 1) * columns);
+    const lineSets = rowFields.map((field) => {
+      pdf.setFont("helvetica", "bold");
+      pdf.setFontSize(10.5);
+      return pdf.splitTextToSize(field.value.normalize("NFKC"), colW - 4) as string[];
+    });
+    rowFields.forEach((field, column) => {
+      const fx = x + 6 + column * colW;
+      pdf.setFont("helvetica", "normal");
+      pdf.setFontSize(8.5);
+      pdf.setTextColor(...MUTED);
+      pdf.text(field.label, fx, rowY);
+      pdf.setFont("helvetica", "bold");
+      pdf.setFontSize(10.5);
+      pdf.setTextColor(...INK);
+      pdf.text(lineSets[column], fx, rowY + 5);
+    });
+    const maxLines = Math.max(1, ...lineSets.map((lines) => lines.length));
+    rowY += 13 + (maxLines - 1) * 5;
+  }
+  return rowY;
 }
 
 function drawFooter(pdf: JsPDFType, date: string): void {
@@ -163,9 +167,9 @@ export function buildCalculatorPdf(jsPdfCtor: typeof JsPDFType, data: Calculator
     { label: "Manufacturer", value: p?.manufacturer ?? "-" },
     { label: "Product", value: p?.productName ?? "-" },
     { label: "Pixel Pitch", value: p?.pixelPitchMm ? `${p.pixelPitchMm} mm` : "-" },
-    { label: "Tile Resolution", value: p?.tileWidthPx && p?.tileHeightPx ? `${p.tileWidthPx} x ${p.tileHeightPx} px` : "-" },
-    { label: "Tile Size", value: p?.tileWidthMm && p?.tileHeightMm ? `${p.tileWidthMm} x ${p.tileHeightMm} mm` : "-" },
-    { label: "Tile Weight", value: p?.tileWeightKg ? `${p.tileWeightKg} kg` : "-" },
+    { label: "Full Tile", value: data.tileSpecs?.full ?? "-" },
+    ...(data.tileSpecs?.halfWidth ? [{ label: "Half Tile (width)", value: data.tileSpecs.halfWidth }] : []),
+    ...(data.tileSpecs?.halfHeight ? [{ label: "Half Tile (height)", value: data.tileSpecs.halfHeight }] : []),
     { label: "Max Brightness", value: p?.maxBrightnessNit ? `${p.maxBrightnessNit} nit` : "-" },
   ];
   const resFields: Field[] = [
