@@ -61,6 +61,8 @@ function ProductInfoPanel({ product }: { product: LedProduct }) {
 interface FormState {
     projectName: string;
     selectedProductId: string | null;
+    halfWidthProductId: string | null;
+    halfHeightProductId: string | null;
     voltage: '110v' | '208v' | '230v';
     phase: 'single-phase' | 'three-phase';
     screenWidthTiles: number;
@@ -76,12 +78,14 @@ interface CalculatorFormProps {
     formState: FormState;
     onFormChange: (field: keyof FormState, value: any) => void;
     selectedProduct: LedProduct | null;
+    halfWidthProduct: LedProduct | null;
+    halfHeightProduct: LedProduct | null;
     hidePowerConfig?: boolean;
     lockedToScreen?: boolean;
     screen?: Screen | null;
 }
 
-export function CalculatorForm({ products, formState, onFormChange, selectedProduct, hidePowerConfig, lockedToScreen, screen }: CalculatorFormProps) {
+export function CalculatorForm({ products, formState, onFormChange, selectedProduct, halfWidthProduct, halfHeightProduct, hidePowerConfig, lockedToScreen, screen }: CalculatorFormProps) {
   
 
 
@@ -125,6 +129,39 @@ export function CalculatorForm({ products, formState, onFormChange, selectedProd
       </div>
       
       {selectedProduct && <ProductInfoPanel product={selectedProduct} />}
+
+      {tileMetrics.hasHalfTiles && (
+        <div className="space-y-3">
+          <div>
+            <Label>Half Tile Product</Label>
+            <p className="mt-1 text-xs text-muted-foreground">Select the matching product used for the half-tile pieces.</p>
+          </div>
+          {tileMetrics.halfWidthTileCount > 0 && (
+            <div className="space-y-2">
+              <Label className="text-xs">Half Tile Product (width)</Label>
+              <LedProductCombobox
+                products={products}
+                value={formState.halfWidthProductId}
+                onChange={(id) => onFormChange('halfWidthProductId', id)}
+                placeholder="Select width half-tile product"
+              />
+              {halfWidthProduct && <ProductInfoPanel product={halfWidthProduct} />}
+            </div>
+          )}
+          {tileMetrics.halfHeightTileCount > 0 && (
+            <div className="space-y-2">
+              <Label className="text-xs">Half Tile Product (height)</Label>
+              <LedProductCombobox
+                products={products}
+                value={formState.halfHeightProductId}
+                onChange={(id) => onFormChange('halfHeightProductId', id)}
+                placeholder="Select height half-tile product"
+              />
+              {halfHeightProduct && <ProductInfoPanel product={halfHeightProduct} />}
+            </div>
+          )}
+        </div>
+      )}
 
       {!hidePowerConfig && (
       <div className="space-y-3">

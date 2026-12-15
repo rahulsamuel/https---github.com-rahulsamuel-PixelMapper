@@ -73,7 +73,7 @@ const ResultBlock = ({ title, children }: { title: string; children: React.React
     </div>
 );
 
-export function ResultsDisplay({ results, formState, product, products, title, projectName, screenName }: { results: CalculatedResults; formState: FormState; product: LedProductInfo | null; products: LedProduct[]; title: string; projectName?: string | null; screenName?: string | null }) {
+export function ResultsDisplay({ results, formState, product, halfWidthProduct, halfHeightProduct, products, title, projectName, screenName }: { results: CalculatedResults; formState: FormState; product: LedProductInfo | null; halfWidthProduct: LedProduct | null; halfHeightProduct: LedProduct | null; products: LedProduct[]; title: string; projectName?: string | null; screenName?: string | null }) {
   const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
   
   const formatNumber = (num: number, digits = 2) => {
@@ -95,10 +95,10 @@ export function ResultsDisplay({ results, formState, product, products, title, p
     ? formatFullTileSpec(product)
     : null;
   const halfWidthSpec = hasWidthHalf && product?.tileWidthMm && product.tileHeightMm && product.tileWidthPx && product.tileHeightPx
-    ? formatHalfTileSpec(product, "width", findHalfTileProduct(products, product, "width"))
+    ? formatHalfTileSpec(product, "width", halfWidthProduct ?? findHalfTileProduct(products, product, "width"))
     : null;
   const halfHeightSpec = hasHeightHalf && product?.tileWidthMm && product.tileHeightMm && product.tileWidthPx && product.tileHeightPx
-    ? formatHalfTileSpec(product, "height", findHalfTileProduct(products, product, "height"))
+    ? formatHalfTileSpec(product, "height", halfHeightProduct ?? findHalfTileProduct(products, product, "height"))
     : null;
 
   const fullWeightLine = metrics.hasHalfTiles ? `${formatNumber(results.fullWeightKg, 1)} kg` : null;
@@ -232,8 +232,8 @@ export function ResultsDisplay({ results, formState, product, products, title, p
         <CardContent>
             <div className="space-y-2 rounded-lg border bg-muted/20 p-4">
                 {fullTileSpec && <p className="text-sm leading-6"><span className="font-semibold">Full:</span> <span className="text-muted-foreground">{fullTileSpec}</span></p>}
-                {halfWidthSpec && <p className="text-sm leading-6"><span className="font-semibold">Half (width):</span> <span className="text-muted-foreground">{halfWidthSpec}</span></p>}
-                {halfHeightSpec && <p className="text-sm leading-6"><span className="font-semibold">Half (height):</span> <span className="text-muted-foreground">{halfHeightSpec}</span></p>}
+                {halfWidthSpec && <p className="text-sm leading-6"><span className="font-semibold">Half (width):</span> <span className="text-muted-foreground">{halfWidthProduct ? `${halfWidthProduct.manufacturer} — ${halfWidthProduct.productName}: ` : ""}{halfWidthSpec}</span></p>}
+                {halfHeightSpec && <p className="text-sm leading-6"><span className="font-semibold">Half (height):</span> <span className="text-muted-foreground">{halfHeightProduct ? `${halfHeightProduct.manufacturer} — ${halfHeightProduct.productName}: ` : ""}{halfHeightSpec}</span></p>}
             </div>
         </CardContent>
       </Card>

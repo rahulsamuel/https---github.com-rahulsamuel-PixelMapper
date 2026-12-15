@@ -14,7 +14,7 @@ import { useSavedPixelMapSelection } from '@/hooks/use-saved-pixel-map-selection
 import { useSaveActivity } from '@/contexts/save-activity-context';
 import type { Screen } from '@/contexts/pixel-map-types';
 import type { CloudProject } from '@/lib/cloud-projects';
-import { buildCalculatorTitle, getCalculatorTileMetrics, getScreenProductId, getScreenSetupNotice, saveScreenProductToProject } from '@/lib/calculator-screens';
+import { buildCalculatorTitle, findHalfTileProduct, getCalculatorTileMetrics, getScreenProductId, getScreenSetupNotice, saveScreenProductToProject } from '@/lib/calculator-screens';
 import { SavedProjectPicker } from '@/components/calculator/saved-project-picker';
 import { usePersistentState } from '@/hooks/use-persistent-state';
 import {
@@ -39,6 +39,8 @@ import type { LedProduct } from '@/services/supabase';
 interface FormState {
     projectName: string;
     selectedProductId: string | null;
+    halfWidthProductId: string | null;
+    halfHeightProductId: string | null;
     voltage: '110v' | '208v' | '230v';
     phase: 'single-phase' | 'three-phase';
     screenWidthTiles: number;
@@ -82,6 +84,8 @@ export default function CalculatorPage() {
     const [formState, setFormState] = usePersistentState<FormState>('calculator:formState', {
         projectName: "My LED Project",
         selectedProductId: null,
+        halfWidthProductId: null,
+        halfHeightProductId: null,
         voltage: '208v',
         phase: 'three-phase',
         screenWidthTiles: 8,
@@ -182,6 +186,33 @@ export default function CalculatorPage() {
         if (!formState.selectedProductId) return null;
         return products.find(p => p.id === formState.selectedProductId) ?? null;
     }, [formState.selectedProductId, products]);
+
+    const selectedHalfWidthProduct = useMemo(() => {
+        if (!formState.halfWidthProductId) return null;
+        return products.find(p => p.id === formState.halfWidthProductId) ?? null;
+    }, [formState.halfWidthProductId, products]);
+
+    const selectedHalfHeightProduct = useMemo(() => {
+        if (!formState.halfHeightProductId) return null;
+        return products.find(p => p.id === formState.halfHeightProductId) ?? null;
+    }, [formState.halfHeightProductId, products]);
+
+    const hasWidthHalfTiles = Boolean(formState.leftHalfTile || formState.rightHalfTile);
+    const hasHeightHalfTiles = Boolean(formState.topHalfTile || formState.bottomHalfTile);
+
+    useEffect(() => {
+        const defaultWidthId = hasWidthHalfTiles && selectedProduct
+            ? findHalfTileProduct(products, selectedProduct, 'width')?.id ?? null
+            : null;
+        const defaultHeightId = hasHeightHalfTiles && selectedProduct
+            ? findHalfTileProduct(products, selectedProduct, 'height')?.id ?? null
+            : null;
+        setFormState(prev => ({
+            ...prev,
+            halfWidthProductId: defaultWidthId,
+            halfHeightProductId: defaultHeightId,
+        }));
+    }, [activeScreen?.id, selectedProduct?.id, products, hasWidthHalfTiles, hasHeightHalfTiles]);
 
     const screenNotice = activeScreen ? getScreenSetupNotice(activeScreen, formState.selectedProductId) : null;
     const hasUnsavedChanges = activeScreen !== null && formState.selectedProductId !== savedProductId;
@@ -313,6 +344,8 @@ export default function CalculatorPage() {
                             formState={formState}
                             onFormChange={handleFormChange}
                             selectedProduct={selectedProduct}
+                            halfWidthProduct={selectedHalfWidthProduct}
+                            halfHeightProduct={selectedHalfHeightProduct}
                             hidePowerConfig={isCurving}
                             lockedToScreen={activeScreen !== null}
                             screen={activeScreen}
@@ -369,6 +402,8 @@ export default function CalculatorPage() {
                                 screenName={activeScreen?.name}
                                 formState={formState}
                                 product={selectedProduct}
+                                halfWidthProduct={selectedHalfWidthProduct}
+                                halfHeightProduct={selectedHalfHeightProduct}
                                 products={products}
                             />
                         ) : screenNotice ? (
