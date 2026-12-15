@@ -33,7 +33,9 @@ export interface CalculatorPdfData {
   dimensionsImperial: string;
   weightMetric: string;
   weightImperial: string;
+  fullWeight?: string;
   halfWeight?: string;
+  fullPower?: string;
   halfPower?: string;
   powerPerM2: string;
   totalPower: string;
@@ -199,18 +201,20 @@ export function buildCalculatorPdf(jsPdfCtor: typeof JsPDFType, data: Calculator
   drawFields(pdf, MARGIN + halfW + GAP, y, halfW, [
     { label: "Metric", value: data.weightMetric },
     { label: "Imperial", value: data.weightImperial },
-    ...(data.halfWeight ? [{ label: "Full / Half", value: data.halfWeight }] : []),
+    ...(data.fullWeight ? [{ label: "Full Tiles", value: data.fullWeight }] : []),
+    ...(data.halfWeight ? [{ label: "Half Tiles", value: data.halfWeight }] : []),
   ]);
 
   const row3Y = row2Y + dimHeight + GAP;
-  const powerHeight = 44;
+  const powerHeight = 52;
   y = drawCard(pdf, MARGIN, row3Y, fullW, powerHeight, "Power Consumption");
   drawFields(pdf, MARGIN, y, fullW, [
     { label: "Power per m² (Max / Avg)", value: data.powerPerM2 },
     { label: "Total Power (Max / Avg)", value: data.totalPower },
-    ...(data.halfPower ? [{ label: "Full / Half", value: data.halfPower }] : []),
+    ...(data.fullPower ? [{ label: "Full Tile Power", value: data.fullPower }] : []),
+    ...(data.halfPower ? [{ label: "Half Tile Power", value: data.halfPower }] : []),
     { label: data.currentDraw.label, value: data.currentDraw.value },
-  ], data.halfPower ? 4 : 3);
+  ], 2);
 
   drawFooter(pdf, data.date);
 
