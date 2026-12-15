@@ -246,8 +246,12 @@ export default function CalculatorPage() {
         const heightMm = tileMetrics.effectiveHeightTiles * tileHeightMm;
         const widthIn = widthMm / 25.4;
         const heightIn = heightMm / 25.4;
-        const fullWeightKg = tileMetrics.fullTileCount * (selectedProduct.tileWeightKg ?? 0);
-        const halfWeightKg = tileMetrics.halfEquivalentTileCount * (selectedProduct.tileWeightKg ?? 0);
+        const fullTileWeightKg = selectedProduct.tileWeightKg ?? 0;
+        const halfWidthWeightKg = selectedHalfWidthProduct?.tileWeightKg ?? fullTileWeightKg / 2;
+        const halfHeightWeightKg = selectedHalfHeightProduct?.tileWeightKg ?? fullTileWeightKg / 2;
+        const fullWeightKg = tileMetrics.fullTileCount * fullTileWeightKg;
+        const halfWeightKg = tileMetrics.halfWidthTileCount * halfWidthWeightKg
+            + tileMetrics.halfHeightTileCount * halfHeightWeightKg;
         const totalWeightKg = fullWeightKg + halfWeightKg;
         const totalWeightLbs = totalWeightKg * 2.20462;
 
@@ -263,9 +267,38 @@ export default function CalculatorPage() {
             volts: vNum,
             threePhase: phase === 'three-phase',
         };
-        const power = computeLedPower(powerInput);
         const fullPower = computeLedPower({ ...powerInput, totalTiles: tileMetrics.fullTileCount });
-        const halfPower = computeLedPower({ ...powerInput, totalTiles: tileMetrics.halfEquivalentTileCount });
+        const buildHalfPowerInput = (orientation: 'width' | 'height') => {
+            const halfProduct = orientation === 'width' ? selectedHalfWidthProduct : selectedHalfHeightProduct;
+            if (halfProduct) {
+                return {
+                    wattsPerTile: halfProduct.wattsPerTile ?? 0,
+                    avgWattsPerTile: halfProduct.avgWattsPerTile ?? null,
+                    maxPowerWPerSqm: halfProduct.maxPowerWPerSqm ?? null,
+                    avgPowerWPerSqm: halfProduct.avgPowerWPerSqm ?? null,
+                    tileWidthMm: halfProduct.tileWidthMm ?? (orientation === 'width' ? tileWidthMm / 2 : tileWidthMm),
+                    tileHeightMm: halfProduct.tileHeightMm ?? (orientation === 'width' ? tileHeightMm : tileHeightMm / 2),
+                };
+            }
+            return {
+                wattsPerTile: (selectedProduct.wattsPerTile ?? 0) / 2,
+                avgWattsPerTile: selectedProduct.avgWattsPerTile != null ? selectedProduct.avgWattsPerTile / 2 : null,
+                maxPowerWPerSqm: selectedProduct.maxPowerWPerSqm ?? null,
+                avgPowerWPerSqm: selectedProduct.avgPowerWPerSqm ?? null,
+                tileWidthMm: orientation === 'width' ? tileWidthMm / 2 : tileWidthMm,
+                tileHeightMm: orientation === 'width' ? tileHeightMm : tileHeightMm / 2,
+            };
+        };
+        const halfWidthPower = computeLedPower({ ...powerInput, ...buildHalfPowerInput('width'), totalTiles: tileMetrics.halfWidthTileCount });
+        const halfHeightPower = computeLedPower({ ...powerInput, ...buildHalfPowerInput('height'), totalTiles: tileMetrics.halfHeightTileCount });
+        const halfPower = {
+            max: halfWidthPower.totalMaxW + halfHeightPower.totalMaxW,
+            avg: halfWidthPower.totalAvgW + halfHeightPower.totalAvgW,
+        };
+        const totalMaxW = fullPower.totalMaxW + halfPower.max;
+        const totalAvgW = fullPower.totalAvgW + halfPower.avg;
+        const screenAreaM2 = (widthMm / 1000) * (heightMm / 1000);
+        const ampsDivisor = vNum * (phase === 'three-phase' ? Math.sqrt(3) : 1);
 
         const phaseText = phase === 'three-phase' ? 'Three Phase' : 'Single Phase';
         const currentDrawLabel = `Current Draw @ ${vNum}V (${phaseText})`;
@@ -278,9 +311,9 @@ export default function CalculatorPage() {
             dimensionsIn: { width: widthIn, height: heightIn },
             totalWeightKg,
             totalWeightLbs,
-            powerPerM2: { max: power.maxPerM2, avg: power.avgPerM2 },
-            totalPower: { max: power.totalMaxW, avg: power.totalAvgW },
-            currentDraw: { max: power.maxAmps, avg: power.avgAmps, label: currentDrawLabel },
+            powerPerM2: { max: screenAreaM2 > 0 ? totalMaxW / screenAreaM2 : 0, avg: screenAreaM2 > 0 ? totalAvgW / screenAreaM2 : 0 },
+            totalPower: { max: totalMaxW, avg: totalAvgW },
+            currentDraw: { max: totalMaxW / ampsDivisor, avg: totalAvgW / ampsDivisor, label: currentDrawLabel },
             totalTiles,
             tileMetrics,
             fullDimensionsMm: {
@@ -292,10 +325,10 @@ export default function CalculatorPage() {
             fullWeightKg,
             halfWeightKg,
             fullPower: { max: fullPower.totalMaxW, avg: fullPower.totalAvgW },
-            halfPower: { max: halfPower.totalMaxW, avg: halfPower.totalAvgW },
+            halfPower: { max: halfPower.max, avg: halfPower.avg },
             effectiveTileUnits: tileMetrics.effectiveWidthTiles * tileMetrics.effectiveHeightTiles,
         };
-    }, [activeScreen, formState, selectedProduct, screenNotice]);
+    }, [activeScreen, formState, selectedProduct, selectedHalfWidthProduct, selectedHalfHeightProduct, screenNotice]);
 
     const handleFormChange = (field: keyof FormState, value: any) => {
         setFormState(prevState => {
