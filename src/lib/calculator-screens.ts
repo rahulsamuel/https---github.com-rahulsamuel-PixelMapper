@@ -85,6 +85,54 @@ export function getCalculatorTileMetrics(
   };
 }
 
+export interface TileSpecSource {
+  manufacturer: string;
+  productName: string;
+  pixelPitchMm?: number | null;
+  tileWidthPx?: number | null;
+  tileHeightPx?: number | null;
+  tileWidthMm?: number | null;
+  tileHeightMm?: number | null;
+  tileWeightKg?: number | null;
+}
+
+function trimNum(n: number): string {
+  return Number.isInteger(n) ? String(n) : String(Math.round(n * 100) / 100);
+}
+
+export function findHalfTileProduct<T extends TileSpecSource>(products: T[], full: T, orientation: 'width' | 'height'): T | null {
+  const fullWm = full.tileWidthMm ?? null;
+  const fullHm = full.tileHeightMm ?? null;
+  if (!fullWm || !fullHm) return null;
+  const targetW = orientation === 'width' ? fullWm / 2 : fullWm;
+  const targetH = orientation === 'width' ? fullHm : fullHm / 2;
+  const close = (a: number, b: number) => Math.abs(a - b) <= 0.5;
+  const candidates = products.filter(
+    (p) => p !== full
+      && p.tileWidthMm != null && p.tileHeightMm != null
+      && close(p.tileWidthMm, targetW) && close(p.tileHeightMm, targetH),
+  );
+  if (candidates.length === 0) return null;
+  const score = (p: T) =>
+    (p.manufacturer === full.manufacturer ? 0 : 2)
+    + ((p.pixelPitchMm ?? null) === (full.pixelPitchMm ?? null) ? 0 : 1);
+  return candidates.reduce((best, p) => (score(p) < score(best) ? p : best), candidates[0]);
+}
+
+export function formatFullTileSpec(full: TileSpecSource): string {
+  return `${trimNum(full.tileWidthMm ?? 0)} x ${trimNum(full.tileHeightMm ?? 0)} mm · ${trimNum(full.tileWidthPx ?? 0)} x ${trimNum(full.tileHeightPx ?? 0)} px · ${trimNum(full.tileWeightKg ?? 0)} kg`;
+}
+
+export function formatHalfTileSpec(full: TileSpecSource, orientation: 'width' | 'height', half?: TileSpecSource | null): string {
+  const isWidth = orientation === 'width';
+  const wMm = isWidth ? (half?.tileWidthMm ?? (full.tileWidthMm ?? 0) / 2) : (half?.tileWidthMm ?? full.tileWidthMm ?? 0);
+  const hMm = isWidth ? (half?.tileHeightMm ?? full.tileHeightMm ?? 0) : (half?.tileHeightMm ?? (full.tileHeightMm ?? 0) / 2);
+  const wPx = isWidth ? (half?.tileWidthPx ?? (full.tileWidthPx ?? 0) / 2) : (half?.tileWidthPx ?? full.tileWidthPx ?? 0);
+  const hPx = isWidth ? (half?.tileHeightPx ?? full.tileHeightPx ?? 0) : (half?.tileHeightPx ?? (full.tileHeightPx ?? 0) / 2);
+  const kg = half?.tileWeightKg ?? (full.tileWeightKg ?? 0) / 2;
+  return `${trimNum(wMm)} x ${trimNum(hMm)} mm · ${trimNum(wPx)} x ${trimNum(hPx)} px · ${trimNum(kg)} kg`;
+}
+
 export async function saveScreenProductToProject(
   projectId: string,
   screenId: string,

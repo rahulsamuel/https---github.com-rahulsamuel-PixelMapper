@@ -7,6 +7,8 @@ import { Separator } from "@/components/ui/separator";
 import { buildCalculatorPdf } from "@/lib/calculator-pdf";
 import { formatFeetInches } from "@/lib/imperial-length";
 import type { CalculatorTileMetrics } from "@/lib/calculator-screens";
+import { findHalfTileProduct, formatFullTileSpec, formatHalfTileSpec } from "@/lib/calculator-screens";
+import type { LedProduct } from "@/services/supabase";
 import { Check, Copy, FileDown } from "lucide-react";
 import { useState } from "react";
 
@@ -71,7 +73,7 @@ const ResultBlock = ({ title, children }: { title: string; children: React.React
     </div>
 );
 
-export function ResultsDisplay({ results, formState, product, title, projectName, screenName }: { results: CalculatedResults; formState: FormState; product: LedProductInfo | null; title: string; projectName?: string | null; screenName?: string | null }) {
+export function ResultsDisplay({ results, formState, product, products, title, projectName, screenName }: { results: CalculatedResults; formState: FormState; product: LedProductInfo | null; products: LedProduct[]; title: string; projectName?: string | null; screenName?: string | null }) {
   const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
   
   const formatNumber = (num: number, digits = 2) => {
@@ -93,13 +95,20 @@ export function ResultsDisplay({ results, formState, product, title, projectName
   const hasWidthHalf = metrics.halfWidthTileCount > 0;
   const hasHeightHalf = metrics.halfHeightTileCount > 0;
   const fullTileSpec = product?.tileWidthMm && product.tileHeightMm && product.tileWidthPx && product.tileHeightPx
-    ? `${product.tileWidthMm} x ${product.tileHeightMm} mm · ${product.tileWidthPx} x ${product.tileHeightPx} px · ${product.tileWeightKg ?? 0} kg`
+    ? formatFullTileSpec(product)
     : null;
   const halfWidthSpec = hasWidthHalf && product?.tileWidthMm && product.tileHeightMm && product.tileWidthPx && product.tileHeightPx
-    ? `${product.tileWidthMm / 2} x ${product.tileHeightMm} mm · ${product.tileWidthPx / 2} x ${product.tileHeightPx} px · ${((product.tileWeightKg ?? 0) / 2).toFixed(2)} kg`
+    ? formatHalfTileSpec(product, "width", findHalfTileProduct(products, product, "width"))
     : null;
   const halfHeightSpec = hasHeightHalf && product?.tileWidthMm && product.tileHeightMm && product.tileWidthPx && product.tileHeightPx
-    ? `${product.tileWidthMm} x ${product.tileHeightMm / 2} mm · ${product.tileWidthPx} x ${product.tileHeightPx / 2} px · ${((product.tileWeightKg ?? 0) / 2).toFixed(2)} kg`
+    ? formatHalfTileSpec(product, "height", findHalfTileProduct(products, product, "height"))
+    : null;
+
+  const halfWeightLine = metrics.hasHalfTiles
+    ? `Full: ${formatNumber(results.fullWeightKg, 1)} kg · Half: ${formatNumber(results.halfWeightKg, 1)} kg`
+    : null;
+  const halfPowerLine = metrics.hasHalfTiles
+    ? `Full: ${formatNumber(results.fullPower.max, 2)} W · Half: ${formatNumber(results.halfPower.max, 2)} W equivalent`
     : null;
 
   const handleCopy = async () => {
@@ -147,6 +156,8 @@ export function ResultsDisplay({ results, formState, product, title, projectName
       dimensionsImperial: `${formatFeetInches(results.dimensionsIn.width)} x ${formatFeetInches(results.dimensionsIn.height)}`,
       weightMetric: `${formatNumber(results.totalWeightKg, 1)} kg`,
       weightImperial: `${formatNumber(results.totalWeightLbs, 1)} lbs`,
+      halfWeight: halfWeightLine ?? undefined,
+      halfPower: halfPowerLine ?? undefined,
       powerPerM2: `${formatNumber(results.powerPerM2.max, 0)} W/m\u00b2 / ${formatNumber(results.powerPerM2.avg, 0)} W/m\u00b2`,
       totalPower: `${formatNumber(results.totalPower.max, 2)} W / ${formatNumber(results.totalPower.avg, 2)} W`,
       currentDraw: {
@@ -241,7 +252,7 @@ export function ResultsDisplay({ results, formState, product, title, projectName
         <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-4">
             <ResultBlock title="Metric">
                 <p className="font-bold text-2xl">{formatNumber(results.totalWeightKg, 1)} <span className="text-sm text-muted-foreground font-normal">kg</span></p>
-                {metrics.hasHalfTiles && <p className="text-sm text-muted-foreground">Full: {formatNumber(results.fullWeightKg, 1)} kg · Half: {formatNumber(results.halfWeightKg, 1)} kg</p>}
+                {halfWeightLine && <p className="text-sm text-muted-foreground">{halfWeightLine}</p>}
             </ResultBlock>
             <ResultBlock title="Imperial">
                 <p className="font-bold text-2xl">{formatNumber(results.totalWeightLbs, 1)} <span className="text-sm text-muted-foreground font-normal">lbs</span></p>
@@ -266,7 +277,7 @@ export function ResultsDisplay({ results, formState, product, title, projectName
                     <ResultRow label="Maximum" value={`${formatNumber(results.totalPower.max, 2)} W`} />
                     <ResultRow label="Average" value={`${formatNumber(results.totalPower.avg, 2)} W`} />
                 </div>
-                {metrics.hasHalfTiles && <p className="text-sm text-muted-foreground">Full: {formatNumber(results.fullPower.max, 2)} W · Half: {formatNumber(results.halfPower.max, 2)} W equivalent</p>}
+                {halfPowerLine && <p className="text-sm text-muted-foreground">{halfPowerLine}</p>}
             </ResultBlock>
              <Separator />
             <ResultBlock title={results.currentDraw.label}>

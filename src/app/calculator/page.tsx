@@ -369,6 +369,7 @@ export default function CalculatorPage() {
                                 screenName={activeScreen?.name}
                                 formState={formState}
                                 product={selectedProduct}
+                                products={products}
                             />
                         ) : screenNotice ? (
                             <div className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">{screenNotice}</div>
