@@ -33,10 +33,6 @@ export interface CalculatorPdfData {
   dimensionsImperial: string;
   weightMetric: string;
   weightImperial: string;
-  fullWeight?: string;
-  halfWeight?: string;
-  fullPower?: string;
-  halfPower?: string;
   powerPerM2: string;
   totalPower: string;
   currentDraw: { label: string; value: string };
@@ -111,7 +107,7 @@ function drawFields(pdf: JsPDFType, x: number, y: number, w: number, fields: Fie
     const lineSets = rowFields.map((field) => {
       pdf.setFont("helvetica", "bold");
       pdf.setFontSize(10.5);
-      return pdf.splitTextToSize(field.value.normalize("NFKC"), colW - 4) as string[];
+      return field.value.normalize("NFKC").split("\n").flatMap((line) => pdf.splitTextToSize(line, colW - 4) as string[]);
     });
     rowFields.forEach((field, column) => {
       const fx = x + 6 + column * colW;
@@ -167,23 +163,29 @@ export function buildCalculatorPdf(jsPdfCtor: typeof JsPDFType, data: Calculator
 
   const row1Y = HEADER_H + 10;
   const p = data.product;
+  const tileSpecLines = [
+    data.tileSpecs?.full ? `Full: ${data.tileSpecs.full}` : null,
+    data.tileSpecs?.halfWidth ? `Half (width): ${data.tileSpecs.halfWidth}` : null,
+    data.tileSpecs?.halfHeight ? `Half (height): ${data.tileSpecs.halfHeight}` : null,
+  ].filter((line): line is string => line !== null);
+  const tileConfiguration = [
+    data.fullTiles ? `Full: ${data.fullTiles}` : null,
+    data.halfTiles ? `Half: ${data.halfTiles}` : null,
+    `Total: ${data.tileConfig}`,
+  ].filter((line): line is string => line !== null).join("\n");
   const productFields: Field[] = [
     { label: "Manufacturer", value: p?.manufacturer ?? "-" },
     { label: "Product", value: p?.productName ?? "-" },
     { label: "Pixel Pitch", value: p?.pixelPitchMm ? `${p.pixelPitchMm} mm` : "-" },
-    { label: "Full Tile", value: data.tileSpecs?.full ?? "-" },
-    ...(data.tileSpecs?.halfWidth ? [{ label: "Half Tile (width)", value: data.tileSpecs.halfWidth }] : []),
-    ...(data.tileSpecs?.halfHeight ? [{ label: "Half Tile (height)", value: data.tileSpecs.halfHeight }] : []),
+    { label: "Tile Specifications", value: tileSpecLines.join("\n") || "-" },
     { label: "Max Brightness", value: p?.maxBrightnessNit ? `${p.maxBrightnessNit} nit` : "-" },
   ];
   const resFields: Field[] = [
     { label: "Resolution", value: data.resolution },
     { label: "Total Pixels", value: data.totalPixels },
-    { label: "Tile Config", value: data.tileConfig },
+    { label: "Tile Configuration", value: tileConfiguration },
+    { label: "Aspect Ratio", value: data.aspectRatio },
   ];
-  if (data.fullTiles) resFields.push({ label: "Full Tiles", value: data.fullTiles });
-  if (data.halfTiles) resFields.push({ label: "Half Tiles", value: data.halfTiles });
-  resFields.push({ label: "Aspect Ratio", value: data.aspectRatio });
   const rowOneHeight = 88;
   let y = drawCard(pdf, MARGIN, row1Y, halfW, rowOneHeight, "LED Product");
   drawFields(pdf, MARGIN, y, halfW, productFields);
@@ -201,8 +203,6 @@ export function buildCalculatorPdf(jsPdfCtor: typeof JsPDFType, data: Calculator
   drawFields(pdf, MARGIN + halfW + GAP, y, halfW, [
     { label: "Metric", value: data.weightMetric },
     { label: "Imperial", value: data.weightImperial },
-    ...(data.fullWeight ? [{ label: "Full Tiles", value: data.fullWeight }] : []),
-    ...(data.halfWeight ? [{ label: "Half Tiles", value: data.halfWeight }] : []),
   ]);
 
   const row3Y = row2Y + dimHeight + GAP;
@@ -211,10 +211,8 @@ export function buildCalculatorPdf(jsPdfCtor: typeof JsPDFType, data: Calculator
   drawFields(pdf, MARGIN, y, fullW, [
     { label: "Power per m² (Max / Avg)", value: data.powerPerM2 },
     { label: "Total Power (Max / Avg)", value: data.totalPower },
-    ...(data.fullPower ? [{ label: "Full Tile Power", value: data.fullPower }] : []),
-    ...(data.halfPower ? [{ label: "Half Tile Power", value: data.halfPower }] : []),
     { label: data.currentDraw.label, value: data.currentDraw.value },
-  ], 2);
+  ], 3);
 
   drawFooter(pdf, data.date);
 

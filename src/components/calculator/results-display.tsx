@@ -103,6 +103,8 @@ export function ResultsDisplay({ results, formState, product, products, title, p
 
   const fullWeightLine = metrics.hasHalfTiles ? `${formatNumber(results.fullWeightKg, 1)} kg` : null;
   const halfWeightLine = metrics.hasHalfTiles ? `${formatNumber(results.halfWeightKg, 1)} kg` : null;
+  const fullWeightImperialLine = metrics.hasHalfTiles ? `${formatNumber(results.fullWeightKg * 2.20462, 1)} lbs` : null;
+  const halfWeightImperialLine = metrics.hasHalfTiles ? `${formatNumber(results.halfWeightKg * 2.20462, 1)} lbs` : null;
   const fullPowerLine = metrics.hasHalfTiles ? `${formatNumber(results.fullPower.max, 2)} W` : null;
   const halfPowerLine = metrics.hasHalfTiles ? `${formatNumber(results.halfPower.max, 2)} W` : null;
 
@@ -149,14 +151,22 @@ export function ResultsDisplay({ results, formState, product, products, title, p
       aspectRatio: results.aspectRatio,
       dimensionsMetric: `${formatNumber(results.dimensionsMm.width / 1000, 2)} x ${formatNumber(results.dimensionsMm.height / 1000, 2)} m`,
       dimensionsImperial: `${formatFeetInches(results.dimensionsIn.width)} x ${formatFeetInches(results.dimensionsIn.height)}`,
-      weightMetric: `${formatNumber(results.totalWeightKg, 1)} kg`,
-      weightImperial: `${formatNumber(results.totalWeightLbs, 1)} lbs`,
-      fullWeight: fullWeightLine ?? undefined,
-      halfWeight: halfWeightLine ?? undefined,
-      fullPower: fullPowerLine ?? undefined,
-      halfPower: halfPowerLine ?? undefined,
+      weightMetric: [
+        `${formatNumber(results.totalWeightKg, 1)} kg`,
+        ...(metrics.hasHalfTiles ? [`Full: ${fullWeightLine}`, `Half: ${halfWeightLine}`] : []),
+      ].join("\n"),
+      weightImperial: [
+        `${formatNumber(results.totalWeightLbs, 1)} lbs`,
+        ...(metrics.hasHalfTiles ? [`Full: ${fullWeightImperialLine}`, `Half: ${halfWeightImperialLine}`] : []),
+      ].join("\n"),
       powerPerM2: `${formatNumber(results.powerPerM2.max, 0)} W/m\u00b2 / ${formatNumber(results.powerPerM2.avg, 0)} W/m\u00b2`,
-      totalPower: `${formatNumber(results.totalPower.max, 2)} W / ${formatNumber(results.totalPower.avg, 2)} W`,
+      totalPower: [
+        `${formatNumber(results.totalPower.max, 2)} W / ${formatNumber(results.totalPower.avg, 2)} W`,
+        ...(metrics.hasHalfTiles ? [
+          `Full: ${formatNumber(results.fullPower.max, 2)} W / ${formatNumber(results.fullPower.avg, 2)} W`,
+          `Half: ${formatNumber(results.halfPower.max, 2)} W / ${formatNumber(results.halfPower.avg, 2)} W`,
+        ] : []),
+      ].join("\n"),
       currentDraw: {
         label: results.currentDraw.label,
         value: `${formatNumber(results.currentDraw.max, 2)} A / ${formatNumber(results.currentDraw.avg, 2)} A`,
@@ -217,10 +227,12 @@ export function ResultsDisplay({ results, formState, product, products, title, p
         <CardHeader>
             <CardTitle>LED Tile Specifications</CardTitle>
         </CardHeader>
-        <CardContent className="grid grid-cols-1 gap-3 md:grid-cols-2">
-            {fullTileSpec && <ResultBlock title="Full Tile"><p className="text-sm font-semibold leading-6">{fullTileSpec}</p></ResultBlock>}
-            {halfWidthSpec && <ResultBlock title="Half Tile (width)"><p className="text-sm font-semibold leading-6">{halfWidthSpec}</p></ResultBlock>}
-            {halfHeightSpec && <ResultBlock title="Half Tile (height)"><p className="text-sm font-semibold leading-6">{halfHeightSpec}</p></ResultBlock>}
+        <CardContent>
+            <div className="space-y-2 rounded-lg border bg-muted/20 p-4">
+                {fullTileSpec && <p className="text-sm leading-6"><span className="font-semibold">Full:</span> <span className="text-muted-foreground">{fullTileSpec}</span></p>}
+                {halfWidthSpec && <p className="text-sm leading-6"><span className="font-semibold">Half (width):</span> <span className="text-muted-foreground">{halfWidthSpec}</span></p>}
+                {halfHeightSpec && <p className="text-sm leading-6"><span className="font-semibold">Half (height):</span> <span className="text-muted-foreground">{halfHeightSpec}</span></p>}
+            </div>
         </CardContent>
       </Card>
 
@@ -258,6 +270,12 @@ export function ResultsDisplay({ results, formState, product, products, title, p
             </ResultBlock>
             <ResultBlock title="Imperial">
                 <p className="font-bold text-2xl">{formatNumber(results.totalWeightLbs, 1)} <span className="text-sm text-muted-foreground font-normal">lbs</span></p>
+                {metrics.hasHalfTiles && (
+                    <div className="grid grid-cols-2 gap-3 text-sm">
+                        <ResultRow label="Full tiles" value={fullWeightImperialLine ?? "-"} />
+                        <ResultRow label="Half tiles" value={halfWeightImperialLine ?? "-"} />
+                    </div>
+                )}
             </ResultBlock>
         </CardContent>
       </Card>
