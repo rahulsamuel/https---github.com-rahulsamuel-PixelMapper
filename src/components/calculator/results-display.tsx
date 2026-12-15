@@ -60,7 +60,7 @@ const ResultBlock = ({ title, children }: { title: string; children: React.React
     </div>
 );
 
-export function ResultsDisplay({ results, formState, product, title }: { results: CalculatedResults; formState: FormState; product: LedProductInfo | null; title: string }) {
+export function ResultsDisplay({ results, formState, product, title, projectName, screenName }: { results: CalculatedResults; formState: FormState; product: LedProductInfo | null; title: string; projectName?: string | null; screenName?: string | null }) {
   const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
   
   const formatNumber = (num: number, digits = 2) => {
@@ -96,6 +96,8 @@ export function ResultsDisplay({ results, formState, product, title }: { results
     const { jsPDF } = await import("jspdf");
     const pdf = buildCalculatorPdf(jsPDF, {
       title,
+      projectName,
+      screenName,
       date: new Date().toLocaleDateString(),
       product,
       resolution: `${formatNumber(results.resolution.width, 0)} x ${formatNumber(results.resolution.height, 0)} pixels`,

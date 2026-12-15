@@ -124,6 +124,12 @@ export default function CalculatorPage() {
     });
 
     useEffect(() => {
+        if (!activeProject || activeScreenId) return;
+        const firstScreen = activeProject.projectData.screens[0];
+        if (firstScreen) selectScreen(firstScreen.id);
+    }, [activeProject, activeScreenId, selectScreen]);
+
+    useEffect(() => {
         if (!activeProject || !activeScreen) return;
         setFormState(prev => ({
             ...prev,
@@ -304,7 +310,14 @@ export default function CalculatorPage() {
                     </TabsList>
                     <TabsContent value="results" className="flex-1 overflow-auto mt-0">
                         {results ? (
-                            <ResultsDisplay results={results} title={reportTitle} formState={formState} product={selectedProduct} />
+                            <ResultsDisplay
+                                results={results}
+                                title={reportTitle}
+                                projectName={formState.projectName}
+                                screenName={activeScreen?.name}
+                                formState={formState}
+                                product={selectedProduct}
+                            />
                         ) : screenNotice ? (
                             <div className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">{screenNotice}</div>
                         ) : (
