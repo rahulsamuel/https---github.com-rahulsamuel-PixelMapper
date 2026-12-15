@@ -27,6 +27,7 @@ import { Label } from "@/components/ui/label";
 import { Zap, GitBranch, Trash2, Pencil, GripVertical, Link2 } from "lucide-react";
 import { usePixelMap } from "@/contexts/pixel-map-context";
 import { freehandDefaultColor } from "@/contexts/pixel-map-types";
+import { getMaxWattsPerTile } from "@/lib/led-power";
 import { loadPowerDataSettings } from "@/lib/project-tab-saves";
 import { getCachedProcessors, setCachedProcessors } from "@/lib/data-cache";
 import { getProcessorsAction } from "@/app/power-data/actions";
@@ -47,11 +48,12 @@ interface PathLoad {
 // maximum watts-per-tile figure; the average is a running-load metric.
 const maxWattsFor = (product: ContextLedProduct | null | undefined): number => {
   if (!product) return 0;
-  const candidates = [product.wattsPerTile, product.avgWattsPerTile];
-  const nums = candidates
-    .map(v => (typeof v === 'number' ? v : Number(v)))
-    .filter(v => Number.isFinite(v) && v > 0);
-  return nums.length ? Math.max(...nums) : 0;
+  return getMaxWattsPerTile({
+    wattsPerTile: Number(product.wattsPerTile ?? 0),
+    maxPowerWPerSqm: product.maxPowerWPerSqm,
+    tileWidthMm: Number(product.tileWidthMm ?? 0),
+    tileHeightMm: Number(product.tileHeightMm ?? 0),
+  });
 };
 
 const TILE_KIND_COLORS: Record<'data' | 'power', string> = {

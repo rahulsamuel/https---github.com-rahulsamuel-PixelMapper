@@ -36,7 +36,7 @@ export function PowerFormula({ input, result }: PowerFormulaProps) {
         />
         <FormulaRow
           label="Max per tile"
-          expression={`Stored watts per tile`}
+          expression={input.maxPowerWPerSqm != null ? `${fmt(input.maxPowerWPerSqm)} W/m² × ${fmt(result.tileAreaM2, 3)} m²` : 'Stored watts per tile'}
           value={`${fmt(result.maxPerTileW)} W`}
         />
         <FormulaRow

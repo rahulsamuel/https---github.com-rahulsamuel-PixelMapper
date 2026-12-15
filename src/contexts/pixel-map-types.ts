@@ -7,6 +7,11 @@ export interface LedProduct {
     productName: string;
     tileWidthPx: number;
     tileHeightPx: number;
+    wattsPerTile?: number;
+    avgWattsPerTile?: number | null;
+    maxPowerWPerSqm?: number | null;
+    tileWidthMm?: number | null;
+    tileHeightMm?: number | null;
     [key: string]: any;
 }
 

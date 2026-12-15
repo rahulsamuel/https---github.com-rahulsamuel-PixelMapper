@@ -182,6 +182,7 @@ export default function CalculatorPage() {
         const power = computeLedPower({
             wattsPerTile: selectedProduct.wattsPerTile ?? 0,
             avgWattsPerTile: selectedProduct.avgWattsPerTile ?? null,
+            maxPowerWPerSqm: selectedProduct.maxPowerWPerSqm ?? null,
             avgPowerWPerSqm: selectedProduct.avgPowerWPerSqm ?? null,
             tileWidthMm: selectedProduct.tileWidthMm ?? 0,
             tileHeightMm: selectedProduct.tileHeightMm ?? 0,

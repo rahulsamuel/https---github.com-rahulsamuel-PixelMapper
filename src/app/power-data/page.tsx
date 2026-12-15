@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useMemo, useEffect, useRef } from 'react';
+import { getMaxWattsPerTile } from '@/lib/led-power';
 import { useDebouncedValue } from '@/hooks/use-debounced-value';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
@@ -36,7 +37,13 @@ function ProductInfoPanel({ product }: { product: LedProduct }) {
     rows.push({ label: 'Physical Size', value: `${product.tileWidthMm}\u00d7${product.tileHeightMm}mm` });
   if (product.tileWeightKg) rows.push({ label: 'Weight', value: `${product.tileWeightKg}kg` });
   if (product.maxBrightnessNit) rows.push({ label: 'Brightness', value: `${product.maxBrightnessNit} nit` });
-  if (product.wattsPerTile) rows.push({ label: 'Power / Tile', value: `${product.wattsPerTile}W` });
+  const maxWattsPerTile = getMaxWattsPerTile({
+    wattsPerTile: product.wattsPerTile,
+    maxPowerWPerSqm: product.maxPowerWPerSqm,
+    tileWidthMm: product.tileWidthMm ?? 0,
+    tileHeightMm: product.tileHeightMm ?? 0,
+  });
+  if (maxWattsPerTile > 0) rows.push({ label: 'Max Power / Tile', value: `${maxWattsPerTile}W` });
   if (rows.length === 0) return null;
   return (
     <div className="rounded-md border bg-muted/30 overflow-hidden mt-2">
@@ -210,7 +217,14 @@ export default function PowerDataPage() {
     const a = parseFloat(debouncedAmperage) || 0;
     const margin = parseFloat(debouncedSafetyMargin) / 100 || 0;
     const circuitWatts = v * a * margin;
-    const tileWatts = Number(selectedProduct?.wattsPerTile ?? 0);
+    const tileWatts = selectedProduct
+      ? getMaxWattsPerTile({
+        wattsPerTile: Number(selectedProduct.wattsPerTile ?? 0),
+        maxPowerWPerSqm: selectedProduct.maxPowerWPerSqm,
+        tileWidthMm: Number(selectedProduct.tileWidthMm ?? 0),
+        tileHeightMm: Number(selectedProduct.tileHeightMm ?? 0),
+      })
+      : 0;
     const maxTilesPerPowerCircuit = tileWatts > 0 ? Math.floor(circuitWatts / tileWatts) : 0;
 
     // Data — pixels_per_port represents the per-1G-output-port capacity (per data cable)

@@ -1,6 +1,7 @@
 export interface LedPowerInput {
   wattsPerTile: number;
   avgWattsPerTile: number | null;
+  maxPowerWPerSqm?: number | null;
   avgPowerWPerSqm: number | null;
   tileWidthMm: number;
   tileHeightMm: number;
@@ -22,9 +23,17 @@ export interface LedPowerResult {
   phaseDivisor: number;
 }
 
+export function getMaxWattsPerTile(input: Pick<LedPowerInput, 'wattsPerTile' | 'maxPowerWPerSqm' | 'tileWidthMm' | 'tileHeightMm'>): number {
+  const tileAreaM2 = (input.tileWidthMm / 1000) * (input.tileHeightMm / 1000);
+  if (input.maxPowerWPerSqm != null && input.maxPowerWPerSqm > 0 && tileAreaM2 > 0) {
+    return input.maxPowerWPerSqm * tileAreaM2;
+  }
+  return input.wattsPerTile;
+}
+
 export function computeLedPower(input: LedPowerInput): LedPowerResult {
   const tileAreaM2 = (input.tileWidthMm / 1000) * (input.tileHeightMm / 1000);
-  const maxPerTileW = input.wattsPerTile;
+  const maxPerTileW = getMaxWattsPerTile(input);
   const avgPerTileW =
     input.avgWattsPerTile ?? (input.avgPowerWPerSqm ?? 0) * tileAreaM2;
   const totalMaxW = maxPerTileW * input.totalTiles;

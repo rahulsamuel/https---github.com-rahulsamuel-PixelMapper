@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { LedProductCombobox } from "@/components/ui/led-product-combobox";
-import { computeLedPower } from "@/lib/led-power";
+import { computeLedPower, getMaxWattsPerTile } from "@/lib/led-power";
 import { PowerFormula } from "@/components/calculator/power-formula";
 
 interface LedProduct {
@@ -29,13 +29,19 @@ interface LedProduct {
 
 function ProductInfoPanel({ product }: { product: LedProduct }) {
   const rows: { label: string; value: string }[] = [];
+  const maxWattsPerTile = getMaxWattsPerTile({
+    wattsPerTile: product.wattsPerTile ?? 0,
+    maxPowerWPerSqm: product.maxPowerWPerSqm,
+    tileWidthMm: product.tileWidthMm ?? 0,
+    tileHeightMm: product.tileHeightMm ?? 0,
+  });
   if (product.pixelPitchMm) rows.push({ label: 'Pixel Pitch', value: `${product.pixelPitchMm}mm` });
   rows.push({ label: 'Resolution', value: `${product.tileWidthPx}\u00d7${product.tileHeightPx}` });
   if (product.tileWidthMm && product.tileHeightMm)
     rows.push({ label: 'Physical Size', value: `${product.tileWidthMm}\u00d7${product.tileHeightMm}mm` });
   if (product.tileWeightKg) rows.push({ label: 'Weight', value: `${product.tileWeightKg}kg` });
   if (product.maxBrightnessNit) rows.push({ label: 'Brightness', value: `${product.maxBrightnessNit} nit` });
-  if (product.wattsPerTile) rows.push({ label: 'Power / Tile', value: `${product.wattsPerTile}W` });
+  if (maxWattsPerTile > 0) rows.push({ label: 'Max Power / Tile', value: `${maxWattsPerTile}W` });
   if (rows.length === 0) return null;
   return (
     <div className="rounded-md border bg-muted/30 overflow-hidden">
@@ -75,6 +81,7 @@ export function CalculatorForm({ products, formState, onFormChange, selectedProd
   const powerInput = selectedProduct && {
     wattsPerTile: selectedProduct.wattsPerTile ?? 0,
     avgWattsPerTile: selectedProduct.avgWattsPerTile ?? null,
+    maxPowerWPerSqm: selectedProduct.maxPowerWPerSqm ?? null,
     avgPowerWPerSqm: selectedProduct.avgPowerWPerSqm ?? null,
     tileWidthMm: selectedProduct.tileWidthMm ?? 0,
     tileHeightMm: selectedProduct.tileHeightMm ?? 0,
@@ -166,7 +173,7 @@ export function CalculatorForm({ products, formState, onFormChange, selectedProd
       </div>
       )}
 
-      {!hidePowerConfig && powerInput && powerInput.wattsPerTile > 0 && (
+      {!hidePowerConfig && powerInput && getMaxWattsPerTile(powerInput) > 0 && (
         <PowerFormula input={powerInput} result={computeLedPower(powerInput)} />
       )}
       

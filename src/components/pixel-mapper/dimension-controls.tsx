@@ -8,6 +8,7 @@ import { Separator } from "@/components/ui/separator";
 import { Button } from "../ui/button";
 import { RefreshCw, Plus, Trash2 } from "lucide-react";
 import type { LedProduct } from "@/services/supabase";
+import { getMaxWattsPerTile } from "@/lib/led-power";
 import { LedProductCombobox } from "@/components/ui/led-product-combobox";
 import { Input } from "@/components/ui/input";
 
@@ -19,7 +20,13 @@ function ProductInfoPanel({ product }: { product: LedProduct }) {
     rows.push({ label: 'Physical Size', value: `${product.tileWidthMm}\u00d7${product.tileHeightMm}mm` });
   if (product.tileWeightKg) rows.push({ label: 'Weight', value: `${product.tileWeightKg}kg` });
   if (product.maxBrightnessNit) rows.push({ label: 'Brightness', value: `${product.maxBrightnessNit} nit` });
-  if (product.wattsPerTile) rows.push({ label: 'Power / Tile', value: `${product.wattsPerTile}W` });
+  const maxWattsPerTile = getMaxWattsPerTile({
+    wattsPerTile: product.wattsPerTile,
+    maxPowerWPerSqm: product.maxPowerWPerSqm,
+    tileWidthMm: product.tileWidthMm ?? 0,
+    tileHeightMm: product.tileHeightMm ?? 0,
+  });
+  if (maxWattsPerTile > 0) rows.push({ label: 'Max Power / Tile', value: `${maxWattsPerTile}W` });
   if (rows.length === 0) return null;
   return (
     <div className="min-w-0 rounded-md border border-border/50 bg-background/60 overflow-hidden">
