@@ -23,6 +23,68 @@ export function buildCalculatorTitle(projectName: string, screenName?: string | 
   return project || "LED Calculator";
 }
 
+export interface CalculatorTileMetrics {
+  fullWidthTiles: number;
+  fullHeightTiles: number;
+  effectiveWidthTiles: number;
+  effectiveHeightTiles: number;
+  effectiveGridWidth: number;
+  effectiveGridHeight: number;
+  fullTileCount: number;
+  halfWidthTileCount: number;
+  halfHeightTileCount: number;
+  totalTileCount: number;
+  halfEquivalentTileCount: number;
+  hasHalfTiles: boolean;
+}
+
+export interface CalculatorTileMetricsInput {
+  dimensions?: { screenWidth?: number; screenHeight?: number };
+  topHalfTile?: boolean;
+  bottomHalfTile?: boolean;
+  leftHalfTile?: boolean;
+  rightHalfTile?: boolean;
+}
+
+export function getCalculatorTileMetrics(
+  screen: CalculatorTileMetricsInput | null,
+  fallbackWidth: number,
+  fallbackHeight: number,
+): CalculatorTileMetrics {
+  const fullWidthTiles = screen?.dimensions?.screenWidth ?? fallbackWidth;
+  const fullHeightTiles = screen?.dimensions?.screenHeight ?? fallbackHeight;
+  const leftHalf = screen?.leftHalfTile ? 1 : 0;
+  const rightHalf = screen?.rightHalfTile ? 1 : 0;
+  const topHalf = screen?.topHalfTile ? 1 : 0;
+  const bottomHalf = screen?.bottomHalfTile ? 1 : 0;
+  const widthHalfCount = leftHalf + rightHalf;
+  const heightHalfCount = topHalf + bottomHalf;
+  const effectiveGridWidth = fullWidthTiles + widthHalfCount;
+  const effectiveGridHeight = fullHeightTiles + heightHalfCount;
+  const effectiveWidthTiles = fullWidthTiles + widthHalfCount * 0.5;
+  const effectiveHeightTiles = fullHeightTiles + heightHalfCount * 0.5;
+  const fullTileCount = fullWidthTiles * fullHeightTiles;
+  const halfWidthTileCount = widthHalfCount * effectiveGridHeight;
+  const halfHeightTileCount = fullWidthTiles * heightHalfCount;
+  const totalTileCount = effectiveGridWidth * effectiveGridHeight;
+  const halfEquivalentTileCount = effectiveWidthTiles * effectiveHeightTiles - fullTileCount;
+
+  return {
+    fullWidthTiles,
+    fullHeightTiles,
+    effectiveWidthTiles,
+    effectiveHeightTiles,
+    effectiveGridWidth,
+    effectiveGridHeight,
+    fullTileCount,
+    halfWidthTileCount,
+    halfHeightTileCount,
+    totalTileCount,
+    halfEquivalentTileCount,
+    hasHalfTiles: widthHalfCount > 0 || heightHalfCount > 0,
+  };
+}
+
 export async function saveScreenProductToProject(
   projectId: string,
   screenId: string,

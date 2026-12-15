@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { buildCalculatorPdf } from "@/lib/calculator-pdf";
 import { formatFeetInches } from "@/lib/imperial-length";
+import type { CalculatorTileMetrics } from "@/lib/calculator-screens";
 import { Check, Copy, FileDown } from "lucide-react";
 import { useState } from "react";
 
@@ -16,6 +17,10 @@ interface FormState {
     phase: 'single-phase' | 'three-phase';
     screenWidthTiles: number;
     screenHeightTiles: number;
+    topHalfTile: boolean;
+    bottomHalfTile: boolean;
+    leftHalfTile: boolean;
+    rightHalfTile: boolean;
 }
 
 export interface LedProductInfo {
@@ -42,6 +47,7 @@ interface CalculatedResults {
     totalPower: { max: number; avg: number };
     currentDraw: { max: number; avg: number; label: string };
     totalTiles: number;
+    tileMetrics: CalculatorTileMetrics;
 }
 
 const ResultRow = ({ label, value }: { label: string; value: React.ReactNode }) => (
@@ -70,12 +76,19 @@ export function ResultsDisplay({ results, formState, product, title, projectName
     });
   }
 
+  const formatTiles = (num: number) => Number.isInteger(num) ? num.toLocaleString() : num.toFixed(1);
+  const metrics = results.tileMetrics;
+  const tileConfigLabel = `${formatTiles(metrics.effectiveWidthTiles)} x ${formatTiles(metrics.effectiveHeightTiles)} (${formatTiles(results.totalTiles)} tiles total)`;
+  const halfBreakdown = metrics.hasHalfTiles
+    ? `${formatTiles(metrics.fullTileCount)} full / ${formatTiles(metrics.halfEquivalentTileCount)} half`
+    : null;
+
   const handleCopy = async () => {
     const lines = [
       title,
       `Resolution: ${formatNumber(results.resolution.width, 0)} x ${formatNumber(results.resolution.height, 0)} pixels`,
       `Total Pixels: ${formatNumber(results.totalPixels, 0)}`,
-      `Tile Configuration: ${formState.screenWidthTiles} x ${formState.screenHeightTiles} (${results.totalTiles} total)`,
+      `Tile Configuration: ${tileConfigLabel}${halfBreakdown ? ` [${halfBreakdown}]` : ""}`,
       `Aspect Ratio: ${results.aspectRatio}`,
       `Dimensions: ${formatNumber(results.dimensionsMm.width / 1000, 2)} x ${formatNumber(results.dimensionsMm.height / 1000, 2)} m / ${formatFeetInches(results.dimensionsIn.width)} x ${formatFeetInches(results.dimensionsIn.height)}`,
       `Total Weight: ${formatNumber(results.totalWeightKg, 1)} kg / ${formatNumber(results.totalWeightLbs, 1)} lbs`,
@@ -102,7 +115,9 @@ export function ResultsDisplay({ results, formState, product, title, projectName
       product,
       resolution: `${formatNumber(results.resolution.width, 0)} x ${formatNumber(results.resolution.height, 0)} pixels`,
       totalPixels: formatNumber(results.totalPixels, 0),
-      tileConfig: `${formState.screenWidthTiles} x ${formState.screenHeightTiles} (${results.totalTiles} total)`,
+      tileConfig: halfBreakdown ? `${tileConfigLabel} [${halfBreakdown}]` : tileConfigLabel,
+      fullTiles: metrics.hasHalfTiles ? `${formatTiles(metrics.fullTileCount)} tiles` : undefined,
+      halfTiles: metrics.hasHalfTiles ? `${formatTiles(metrics.halfEquivalentTileCount)} tiles (equivalent)` : undefined,
       aspectRatio: results.aspectRatio,
       dimensionsMetric: `${formatNumber(results.dimensionsMm.width / 1000, 2)} x ${formatNumber(results.dimensionsMm.height / 1000, 2)} m`,
       dimensionsImperial: `${formatFeetInches(results.dimensionsIn.width)} x ${formatFeetInches(results.dimensionsIn.height)}`,
@@ -144,7 +159,18 @@ export function ResultsDisplay({ results, formState, product, title, projectName
                 <p className="font-bold text-2xl">{formatNumber(results.resolution.width, 0)} x {formatNumber(results.resolution.height, 0)} <span className="text-sm text-muted-foreground font-normal">pixels</span></p>
             </ResultBlock>
             <ResultBlock title="Tile Configuration">
-                <p className="font-bold text-2xl">{formState.screenWidthTiles} x {formState.screenHeightTiles} <span className="text-sm text-muted-foreground font-normal">({results.totalTiles} total)</span></p>
+                <p className="font-bold text-2xl">
+                    {formatTiles(metrics.effectiveWidthTiles)} x {formatTiles(metrics.effectiveHeightTiles)}{" "}
+                    <span className="text-sm text-muted-foreground font-normal">({formatTiles(results.totalTiles)} tiles total)</span>
+                    {metrics.hasHalfTiles && (
+                        <span className="ml-2 inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 align-middle text-xs font-semibold uppercase tracking-wide text-amber-800">
+                            Mixed
+                        </span>
+                    )}
+                </p>
+                {halfBreakdown && (
+                    <p className="text-sm text-muted-foreground">{halfBreakdown} tiles</p>
+                )}
             </ResultBlock>
             <ResultBlock title="Total Pixels">
                 <p className="font-bold text-2xl">{formatNumber(results.totalPixels, 0)}</p>

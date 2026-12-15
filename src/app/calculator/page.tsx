@@ -14,7 +14,7 @@ import { useSavedPixelMapSelection } from '@/hooks/use-saved-pixel-map-selection
 import { useSaveActivity } from '@/contexts/save-activity-context';
 import type { Screen } from '@/contexts/pixel-map-types';
 import type { CloudProject } from '@/lib/cloud-projects';
-import { buildCalculatorTitle, getScreenProductId, getScreenSetupNotice, saveScreenProductToProject } from '@/lib/calculator-screens';
+import { buildCalculatorTitle, getCalculatorTileMetrics, getScreenProductId, getScreenSetupNotice, saveScreenProductToProject } from '@/lib/calculator-screens';
 import { SavedProjectPicker } from '@/components/calculator/saved-project-picker';
 import { usePersistentState } from '@/hooks/use-persistent-state';
 import {
@@ -43,6 +43,10 @@ interface FormState {
     phase: 'single-phase' | 'three-phase';
     screenWidthTiles: number;
     screenHeightTiles: number;
+    topHalfTile: boolean;
+    bottomHalfTile: boolean;
+    leftHalfTile: boolean;
+    rightHalfTile: boolean;
 }
 
 interface CalculatedResults {
@@ -57,6 +61,14 @@ interface CalculatedResults {
     totalPower: { max: number; avg: number };
     currentDraw: { max: number; avg: number; label: string };
     totalTiles: number;
+    tileMetrics: ReturnType<typeof getCalculatorTileMetrics>;
+    fullDimensionsMm: { width: number; height: number };
+    halfWidthDimensionsMm: { width: number; height: number };
+    halfHeightDimensionsMm: { width: number; height: number };
+    fullWeightKg: number;
+    halfWeightKg: number;
+    fullPower: { max: number; avg: number };
+    halfPower: { max: number; avg: number };
 }
 
 function greatestCommonDivisor(a: number, b: number): number {
@@ -73,6 +85,10 @@ export default function CalculatorPage() {
         phase: 'three-phase',
         screenWidthTiles: 8,
         screenHeightTiles: 5,
+        topHalfTile: false,
+        bottomHalfTile: false,
+        leftHalfTile: false,
+        rightHalfTile: false,
     });
     const [curvingState, setCurvingState] = useState<CurvingState>(DEFAULT_CURVING_STATE);
 
@@ -92,6 +108,10 @@ export default function CalculatorPage() {
             selectedProductId: getScreenProductId(screen),
             screenWidthTiles: screen.dimensions.screenWidth,
             screenHeightTiles: screen.dimensions.screenHeight,
+            topHalfTile: Boolean(screen.topHalfTile),
+            bottomHalfTile: Boolean(screen.bottomHalfTile),
+            leftHalfTile: Boolean(screen.leftHalfTile),
+            rightHalfTile: Boolean(screen.rightHalfTile),
         }));
         setActiveTab('results');
     };
@@ -137,6 +157,10 @@ export default function CalculatorPage() {
             selectedProductId: savedProductId ?? prev.selectedProductId,
             screenWidthTiles: activeScreen.dimensions.screenWidth,
             screenHeightTiles: activeScreen.dimensions.screenHeight,
+            topHalfTile: Boolean(activeScreen.topHalfTile),
+            bottomHalfTile: Boolean(activeScreen.bottomHalfTile),
+            leftHalfTile: Boolean(activeScreen.leftHalfTile),
+            rightHalfTile: Boolean(activeScreen.rightHalfTile),
         }));
     }, [activeProject, activeScreenId]);
 
@@ -166,36 +190,50 @@ export default function CalculatorPage() {
         if (!selectedProduct || screenNotice) return null;
 
         const { screenWidthTiles, screenHeightTiles, voltage, phase } = formState;
+        const metricsSource = activeScreen ?? {
+            dimensions: { screenWidth: screenWidthTiles, screenHeight: screenHeightTiles },
+            topHalfTile: Boolean(formState.topHalfTile),
+            bottomHalfTile: Boolean(formState.bottomHalfTile),
+            leftHalfTile: Boolean(formState.leftHalfTile),
+            rightHalfTile: Boolean(formState.rightHalfTile),
+        };
+        const tileMetrics = getCalculatorTileMetrics(metricsSource, screenWidthTiles, screenHeightTiles);
 
-        const resWidth = screenWidthTiles * selectedProduct.tileWidthPx;
-        const resHeight = screenHeightTiles * selectedProduct.tileHeightPx;
+        const resWidth = Math.round(tileMetrics.effectiveWidthTiles * selectedProduct.tileWidthPx);
+        const resHeight = Math.round(tileMetrics.effectiveHeightTiles * selectedProduct.tileHeightPx);
         const totalPixels = resWidth * resHeight;
         const gcd = greatestCommonDivisor(resWidth, resHeight);
         const aspectX = resWidth / gcd;
         const aspectY = resHeight / gcd;
         const aspectRatio = `${aspectX}:${aspectY} (${(aspectX / aspectY).toFixed(2)}:1)`;
-        const totalTiles = screenWidthTiles * screenHeightTiles;
+        const totalTiles = tileMetrics.totalTileCount;
 
-        const widthMm = screenWidthTiles * (selectedProduct.tileWidthMm ?? 0);
-        const heightMm = screenHeightTiles * (selectedProduct.tileHeightMm ?? 0);
+        const tileWidthMm = selectedProduct.tileWidthMm ?? 0;
+        const tileHeightMm = selectedProduct.tileHeightMm ?? 0;
+        const widthMm = tileMetrics.effectiveWidthTiles * tileWidthMm;
+        const heightMm = tileMetrics.effectiveHeightTiles * tileHeightMm;
         const widthIn = widthMm / 25.4;
         const heightIn = heightMm / 25.4;
-
-        const totalWeightKg = totalTiles * (selectedProduct.tileWeightKg ?? 0);
+        const fullWeightKg = tileMetrics.fullTileCount * (selectedProduct.tileWeightKg ?? 0);
+        const halfWeightKg = tileMetrics.halfEquivalentTileCount * (selectedProduct.tileWeightKg ?? 0);
+        const totalWeightKg = fullWeightKg + halfWeightKg;
         const totalWeightLbs = totalWeightKg * 2.20462;
 
         const vNum = parseInt(voltage.replace('v', ''));
-        const power = computeLedPower({
+        const powerInput = {
             wattsPerTile: selectedProduct.wattsPerTile ?? 0,
             avgWattsPerTile: selectedProduct.avgWattsPerTile ?? null,
             maxPowerWPerSqm: selectedProduct.maxPowerWPerSqm ?? null,
             avgPowerWPerSqm: selectedProduct.avgPowerWPerSqm ?? null,
-            tileWidthMm: selectedProduct.tileWidthMm ?? 0,
-            tileHeightMm: selectedProduct.tileHeightMm ?? 0,
-            totalTiles,
+            tileWidthMm,
+            tileHeightMm,
+            totalTiles: tileMetrics.effectiveWidthTiles * tileMetrics.effectiveHeightTiles,
             volts: vNum,
             threePhase: phase === 'three-phase',
-        });
+        };
+        const power = computeLedPower(powerInput);
+        const fullPower = computeLedPower({ ...powerInput, totalTiles: tileMetrics.fullTileCount });
+        const halfPower = computeLedPower({ ...powerInput, totalTiles: tileMetrics.halfEquivalentTileCount });
 
         const phaseText = phase === 'three-phase' ? 'Three Phase' : 'Single Phase';
         const currentDrawLabel = `Current Draw @ ${vNum}V (${phaseText})`;
@@ -212,8 +250,19 @@ export default function CalculatorPage() {
             totalPower: { max: power.totalMaxW, avg: power.totalAvgW },
             currentDraw: { max: power.maxAmps, avg: power.avgAmps, label: currentDrawLabel },
             totalTiles,
+            tileMetrics,
+            fullDimensionsMm: {
+                width: tileMetrics.fullWidthTiles * tileWidthMm,
+                height: tileMetrics.fullHeightTiles * tileHeightMm,
+            },
+            halfWidthDimensionsMm: { width: tileWidthMm / 2, height: tileHeightMm },
+            halfHeightDimensionsMm: { width: tileWidthMm, height: tileHeightMm / 2 },
+            fullWeightKg,
+            halfWeightKg,
+            fullPower: { max: fullPower.totalMaxW, avg: fullPower.totalAvgW },
+            halfPower: { max: halfPower.totalMaxW, avg: halfPower.totalAvgW },
         };
-    }, [formState, selectedProduct, screenNotice]);
+    }, [activeScreen, formState, selectedProduct, screenNotice]);
 
     const handleFormChange = (field: keyof FormState, value: any) => {
         setFormState(prevState => {
@@ -264,6 +313,7 @@ export default function CalculatorPage() {
                             selectedProduct={selectedProduct}
                             hidePowerConfig={isCurving}
                             lockedToScreen={activeScreen !== null}
+                            screen={activeScreen}
                         />
                         {/* Add New LED Product button — hidden on Curving tab */}
                         {!isCurving && (

@@ -21,6 +21,8 @@ export interface CalculatorPdfData {
   resolution: string;
   totalPixels: string;
   tileConfig: string;
+  fullTiles?: string;
+  halfTiles?: string;
   aspectRatio: string;
   dimensionsMetric: string;
   dimensionsImperial: string;
@@ -170,8 +172,10 @@ export function buildCalculatorPdf(jsPdfCtor: typeof JsPDFType, data: Calculator
     { label: "Resolution", value: data.resolution },
     { label: "Total Pixels", value: data.totalPixels },
     { label: "Tile Config", value: data.tileConfig },
-    { label: "Aspect Ratio", value: data.aspectRatio },
   ];
+  if (data.fullTiles) resFields.push({ label: "Full Tiles", value: data.fullTiles });
+  if (data.halfTiles) resFields.push({ label: "Half Tiles", value: data.halfTiles });
+  resFields.push({ label: "Aspect Ratio", value: data.aspectRatio });
   const rowOneHeight = 88;
   let y = drawCard(pdf, MARGIN, row1Y, halfW, rowOneHeight, "LED Product");
   drawFields(pdf, MARGIN, y, halfW, productFields);

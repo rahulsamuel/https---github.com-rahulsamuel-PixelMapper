@@ -3,9 +3,12 @@
 
 import { useMemo } from 'react';
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { LedProductCombobox } from "@/components/ui/led-product-combobox";
+import type { Screen } from "@/contexts/pixel-map-types";
+import { getCalculatorTileMetrics } from "@/lib/calculator-screens";
 import { computeLedPower, getMaxWattsPerTile } from "@/lib/led-power";
 import { PowerFormula } from "@/components/calculator/power-formula";
 
@@ -62,6 +65,10 @@ interface FormState {
     phase: 'single-phase' | 'three-phase';
     screenWidthTiles: number;
     screenHeightTiles: number;
+    topHalfTile: boolean;
+    bottomHalfTile: boolean;
+    leftHalfTile: boolean;
+    rightHalfTile: boolean;
 }
 
 interface CalculatorFormProps {
@@ -71,12 +78,18 @@ interface CalculatorFormProps {
     selectedProduct: LedProduct | null;
     hidePowerConfig?: boolean;
     lockedToScreen?: boolean;
+    screen?: Screen | null;
 }
 
-export function CalculatorForm({ products, formState, onFormChange, selectedProduct, hidePowerConfig, lockedToScreen }: CalculatorFormProps) {
+export function CalculatorForm({ products, formState, onFormChange, selectedProduct, hidePowerConfig, lockedToScreen, screen }: CalculatorFormProps) {
   
 
 
+
+  const metricsInput = screen
+    ? { dimensions: screen.dimensions, topHalfTile: Boolean(screen.topHalfTile), bottomHalfTile: Boolean(screen.bottomHalfTile), leftHalfTile: Boolean(screen.leftHalfTile), rightHalfTile: Boolean(screen.rightHalfTile) }
+    : { dimensions: { screenWidth: formState.screenWidthTiles, screenHeight: formState.screenHeightTiles }, topHalfTile: Boolean(formState.topHalfTile), bottomHalfTile: Boolean(formState.bottomHalfTile), leftHalfTile: Boolean(formState.leftHalfTile), rightHalfTile: Boolean(formState.rightHalfTile) };
+  const tileMetrics = getCalculatorTileMetrics(metricsInput, formState.screenWidthTiles, formState.screenHeightTiles);
 
   const powerInput = selectedProduct && {
     wattsPerTile: selectedProduct.wattsPerTile ?? 0,
@@ -85,7 +98,7 @@ export function CalculatorForm({ products, formState, onFormChange, selectedProd
     avgPowerWPerSqm: selectedProduct.avgPowerWPerSqm ?? null,
     tileWidthMm: selectedProduct.tileWidthMm ?? 0,
     tileHeightMm: selectedProduct.tileHeightMm ?? 0,
-    totalTiles: formState.screenWidthTiles * formState.screenHeightTiles,
+    totalTiles: tileMetrics.effectiveWidthTiles * tileMetrics.effectiveHeightTiles,
     volts: parseInt(formState.voltage.replace('v', ''), 10),
     threePhase: formState.phase === 'three-phase',
   };
@@ -200,6 +213,34 @@ export function CalculatorForm({ products, formState, onFormChange, selectedProd
             disabled={lockedToScreen}
           />
         </div>
+      </div>
+      <div className="space-y-2">
+        <Label>Half Tiles</Label>
+        {!lockedToScreen ? (
+          <>
+            <div className="grid grid-cols-2 gap-2">
+              {([
+                ['topHalfTile', 'Top'],
+                ['bottomHalfTile', 'Bottom'],
+                ['leftHalfTile', 'Left'],
+                ['rightHalfTile', 'Right'],
+              ] as const).map(([field, label]) => (
+                <div key={field} className="flex items-center justify-between rounded-lg border p-2">
+                  <Label className="text-xs">{label}</Label>
+                  <Switch
+                    checked={Boolean(formState[field])}
+                    onCheckedChange={(v) => onFormChange(field, v)}
+                  />
+                </div>
+              ))}
+            </div>
+            {tileMetrics.hasHalfTiles && (
+              <p className="text-xs text-muted-foreground">Half tiles are included in the results.</p>
+            )}
+          </>
+        ) : tileMetrics.hasHalfTiles ? (
+          <p className="text-xs text-muted-foreground">Half tiles from the Pixel Map screen are included in the results.</p>
+        ) : null}
       </div>
       {lockedToScreen && (
         <p className="text-xs text-muted-foreground">Name and size come from the Pixel Map project.</p>
