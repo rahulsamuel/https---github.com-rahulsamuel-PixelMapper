@@ -33,6 +33,7 @@ export type LedProductData = {
   applicationFloor?: boolean;
   productImageUrl?: string | null;
   specSheetUrl?: string | null;
+  halfTileProductId?: string | null;
 };
 
 export type LedProductVisibility = 'shared' | 'private';
@@ -89,6 +90,7 @@ export function mapLedProductRow(product: Record<string, unknown>): LedProduct {
     applicationFloor: (product.application_floor as boolean) ?? false,
     productImageUrl: product.product_image_url as string | null,
     specSheetUrl: product.spec_sheet_url as string | null,
+    halfTileProductId: (product.half_tile_product_id as string | null) ?? null,
     createdBy: product.created_by as string | null,
     createdAt: product.created_at as string,
     visibility: (product.visibility as LedProductVisibility) ?? 'shared',
@@ -184,6 +186,7 @@ export async function updateLedProduct(id: string, data: LedProductData, accessT
     if (data.applicationFloor !== undefined) payload['application_floor'] = data.applicationFloor ?? false;
     if (data.productImageUrl !== undefined) payload['product_image_url'] = data.productImageUrl ?? null;
     if (data.specSheetUrl !== undefined) payload['spec_sheet_url'] = data.specSheetUrl ?? null;
+    if (data.halfTileProductId !== undefined) payload['half_tile_product_id'] = data.halfTileProductId ?? null;
 
     const { data: updated, error } = await supabase
       .from("led_products")

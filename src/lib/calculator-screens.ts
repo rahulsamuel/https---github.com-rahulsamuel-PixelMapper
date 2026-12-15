@@ -100,7 +100,9 @@ function trimNum(n: number): string {
   return Number.isInteger(n) ? String(n) : String(Math.round(n * 100) / 100);
 }
 
-export function findHalfTileProduct<T extends TileSpecSource>(products: T[], full: T, orientation: 'width' | 'height'): T | null {
+export function findHalfTileProduct<T extends TileSpecSource & { id?: string; halfTileProductId?: string | null }>(products: T[], full: T, orientation: 'width' | 'height'): T | null {
+  const linked = products.find((p) => p.id && p.halfTileProductId && p.id !== full.id && p.halfTileProductId === full.id);
+  if (linked) return linked;
   const fullWm = full.tileWidthMm ?? null;
   const fullHm = full.tileHeightMm ?? null;
   if (!fullWm || !fullHm) return null;

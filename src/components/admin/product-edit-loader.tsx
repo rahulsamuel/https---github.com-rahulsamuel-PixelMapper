@@ -8,12 +8,13 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { EditProductForm } from '@/components/admin/edit-product-form';
 import { supabase } from '@/lib/supabase/client';
-import { fetchLedProduct, type LedProduct } from '@/services/supabase';
+import { fetchLedProduct, fetchLedProducts, type LedProduct } from '@/services/supabase';
 import { useAuth } from '@/contexts/auth-context';
 
 export function ProductEditLoader({ productId, backHref, backLabel }: { productId: string; backHref: string; backLabel: string }) {
   const { isAdmin, loading: authLoading } = useAuth();
   const [product, setProduct] = useState<LedProduct | null>(null);
+  const [products, setProducts] = useState<LedProduct[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -24,6 +25,7 @@ export function ProductEditLoader({ productId, backHref, backLabel }: { productI
       setError(error);
       setLoading(false);
     });
+    fetchLedProducts(supabase, { includeOwner: false }).then(({ data }) => setProducts(data));
   }, [productId, isAdmin, authLoading]);
 
   if (loading || authLoading) {
@@ -58,7 +60,7 @@ export function ProductEditLoader({ productId, backHref, backLabel }: { productI
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <EditProductForm product={product} />
+          <EditProductForm product={product} products={products} />
         </CardContent>
       </Card>
       <Link href={backHref}>

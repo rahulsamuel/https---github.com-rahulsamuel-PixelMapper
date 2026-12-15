@@ -15,8 +15,9 @@ import { Separator } from '@/components/ui/separator';
 import { updateProductAction, type FormState } from '@/app/admin/products/[id]/edit/actions';
 import { Checkbox } from '../ui/checkbox';
 import { supabase } from '@/lib/supabase/client';
+import type { LedProduct } from '@/services/supabase';
 
-const formSchema = z.object({
+  const formSchema = z.object({
   manufacturer: z.string().min(2, { message: "Manufacturer name must be at least 2 characters." }),
   productName: z.string().min(2, { message: "Product name must be at least 2 characters." }),
   
@@ -36,6 +37,8 @@ const formSchema = z.object({
   applicationIndoor: z.boolean().default(false),
   applicationOutdoor: z.boolean().default(false),
   applicationFloor: z.boolean().default(false),
+
+  halfTileProductId: z.string().optional(),
 });
 
 type FormData = z.infer<typeof formSchema>;
@@ -65,7 +68,7 @@ const FormSection = ({ title, description, children }: { title: string, descript
 );
 
 
-export function EditProductForm({ product }: { product: any }) {
+export function EditProductForm({ product, products = [] }: { product: any; products?: LedProduct[] }) {
   const updateProductActionWithId = updateProductAction.bind(null, product.id);
   const [state, formAction] = useActionState(updateProductActionWithId, initialState);
   const { toast } = useToast();
@@ -96,6 +99,7 @@ export function EditProductForm({ product }: { product: any }) {
       applicationIndoor: product.applicationIndoor || false,
       applicationOutdoor: product.applicationOutdoor || false,
       applicationFloor: product.applicationFloor || false,
+      halfTileProductId: product.halfTileProductId || '',
     },
   });
 
@@ -198,6 +202,30 @@ export function EditProductForm({ product }: { product: any }) {
                         <FormItem><FormLabel>Refresh Rate (Hz)</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
                     )} />
                 </div>
+            </FormSection>
+
+            <Separator />
+
+            <FormSection title="Half Tile Link" description="If this product IS a half tile, choose which full-tile product it belongs to. The LED Calculator uses this link instead of guessing by size.">
+                <FormField control={form.control} name="halfTileProductId" render={({ field }) => (
+                    <FormItem>
+                        <FormLabel>Half tile of</FormLabel>
+                        <select
+                            {...field}
+                            value={field.value ?? ''}
+                            onChange={(e) => field.onChange(e.target.value)}
+                            className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                        >
+                            <option value="">Not a half tile</option>
+                            {products.filter((p) => p.id !== product.id).map((p) => (
+                                <option key={p.id} value={p.id}>
+                                    {p.manufacturer} {p.productName} ({p.tileWidthMm ?? p.tileWidthPx} x {p.tileHeightMm ?? p.tileHeightPx} mm)
+                                </option>
+                            ))}
+                        </select>
+                        <FormMessage />
+                    </FormItem>
+                )} />
             </FormSection>
 
             <Separator />

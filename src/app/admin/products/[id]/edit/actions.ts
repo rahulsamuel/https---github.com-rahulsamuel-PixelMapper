@@ -24,6 +24,8 @@ const formSchema = z.object({
   applicationIndoor: z.boolean().default(false),
   applicationOutdoor: z.boolean().default(false),
   applicationFloor: z.boolean().default(false),
+
+  halfTileProductId: z.union([z.literal(''), z.string().uuid()]).optional(),
 });
 
 export type FormState = {
@@ -62,6 +64,7 @@ export async function updateProductAction(productId: string, prevState: FormStat
       tileHeightPx: validatedFields.data.tileHeightPx,
       wattsPerTile: validatedFields.data.maxPowerConsumption,
       avgWattsPerTile: typeof validatedFields.data.avgPowerConsumption === 'number' ? validatedFields.data.avgPowerConsumption : null,
+      halfTileProductId: validatedFields.data.halfTileProductId ? validatedFields.data.halfTileProductId : null,
     }, accessToken as string);
 
     if (!success) {
