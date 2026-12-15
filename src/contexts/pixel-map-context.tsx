@@ -261,8 +261,10 @@ export function PixelMapProvider({ children }: { children: ReactNode }) {
   };
 
   const regenerateTilesForSections = useCallback((screen: Screen): { tiles: Tile[]; nextTileId: number } => {
-    const totalCols = screen.sections.reduce((sum, s) => sum + s.columnCount, 0);
-    const rows = screen.dimensions.screenHeight;
+    const hasSections = screen.sections.length > 0;
+    const totalCols = screen.sections.reduce((sum, s) => sum + s.columnCount, 0)
+      + (hasSections ? (screen.leftHalfTile ? 1 : 0) + (screen.rightHalfTile ? 1 : 0) : 0);
+    const rows = screen.dimensions.screenHeight + (hasSections ? (screen.topHalfTile ? 1 : 0) + (screen.bottomHalfTile ? 1 : 0) : 0);
     const totalTiles = totalCols * rows;
     if (totalTiles <= 0 || totalTiles > 4096) return { tiles: [], nextTileId: screen.nextTileId };
     let nextId = screen.nextTileId;
@@ -1788,8 +1790,29 @@ const handleRightHalfTileChange = (add: boolean) => {
             }
           });
         } else if (screen.labelFormat !== 'none') {
+          if (screen.sections.length > 0) {
+            let tileOffset = 0;
+            let colOffset = 0;
+            screen.sections.forEach((section, si) => {
+              const sectionColumns = section.columnCount
+                + (si === 0 && screen.leftHalfTile ? 1 : 0)
+                + (si === screen.sections.length - 1 && screen.rightHalfTile ? 1 : 0);
+              for (let localIndex = 0; localIndex < sectionColumns * screenEffectiveHeight; localIndex++) {
+                const index = tileOffset + localIndex;
+                const tile = screen.tiles[index];
+                if (!tile || tile.deleted) continue;
+                const x = localIndex % sectionColumns;
+                const y = Math.floor(localIndex / sectionColumns);
+                newLabels[index] = screen.labelFormat === 'row-col'
+                  ? `${y + startNumber}-${x + 1 + colOffset}`
+                  : `${String.fromCharCode('A'.charCodeAt(0) + y + startNumber - 1)}${x + 1 + colOffset}`;
+              }
+              tileOffset += sectionColumns * screenEffectiveHeight;
+              colOffset += sectionColumns;
+            });
+          } else {
           let tileOffset = 0;
-          for (const section of screen.sections.length > 0 ? screen.sections : [{ columnCount: screenEffectiveWidth }]) {
+          for (const section of [{ columnCount: screenEffectiveWidth }]) {
             for (let localIndex = 0; localIndex < section.columnCount * screenEffectiveHeight; localIndex++) {
               const index = tileOffset + localIndex;
               const tile = screen.tiles[index];
@@ -1802,6 +1825,7 @@ const handleRightHalfTileChange = (add: boolean) => {
             }
             tileOffset += section.columnCount * screenEffectiveHeight;
           }
+          }
         }
         return newLabels;
     })();
@@ -1810,31 +1834,51 @@ const handleRightHalfTileChange = (add: boolean) => {
 
     const screenEffectiveHeight = screen.dimensions.screenHeight + (screen.topHalfTile ? 1 : 0) + (screen.bottomHalfTile ? 1 : 0);
     const screenEffectiveWidth = screen.dimensions.screenWidth + (screen.leftHalfTile ? 1 : 0) + (screen.rightHalfTile ? 1 : 0);
-    
+
+    // Section grid including half-tile edge columns, mirroring the on-screen renderer
+    const sectionLayoutColumns = (() => {
+        if (screen.sections.length === 0) return null;
+        const cols: { sectionIndex: number; width: number; isHalf: boolean }[] = [];
+        screen.sections.forEach((section, si) => {
+            if (si === 0 && screen.leftHalfTile) cols.push({ sectionIndex: si, width: section.tileWidthPx / 2, isHalf: true });
+            for (let c = 0; c < section.columnCount; c++) cols.push({ sectionIndex: si, width: section.tileWidthPx, isHalf: false });
+            if (si === screen.sections.length - 1 && screen.rightHalfTile) cols.push({ sectionIndex: si, width: section.tileWidthPx / 2, isHalf: true });
+        });
+        return cols;
+    })();
+    const sectionRowOffsets = (() => {
+        const sh = screen.sections[0]?.tileHeightPx ?? tileHeight;
+        const offs: number[] = [];
+        let ry = 0;
+        for (let y = 0; y < screenEffectiveHeight; y++) {
+            offs.push(ry);
+            const isT = screen.topHalfTile && y === 0;
+            const isB = screen.bottomHalfTile && y === (screenEffectiveHeight - 1);
+            ry += (isT || isB) ? sh / 2 : sh;
+        }
+        return offs;
+    })();
+    const sectionColOffsets = (() => {
+        const offs: number[] = [];
+        let cx = 0;
+        for (const c of sectionLayoutColumns ?? []) { offs.push(cx); cx += c.width; }
+        return offs;
+    })();
     const contentPixelHeight = (() => {
         let height = 0;
         const sectionHeight = screen.sections[0]?.tileHeightPx ?? tileHeight;
-        if (screen.sections.length > 0) return (screenActiveBounds.maxY - screenActiveBounds.minY + 1) * sectionHeight;
         for (let y = screenActiveBounds.minY; y <= screenActiveBounds.maxY; y++) {
             const isTopHalf = screen.topHalfTile && y === 0;
             const isBottomHalf = screen.bottomHalfTile && y === (screenEffectiveHeight - 1);
-            height += (isTopHalf || isBottomHalf) ? tileHeight / 2 : tileHeight;
+            height += (isTopHalf || isBottomHalf) ? sectionHeight / 2 : sectionHeight;
         }
         return height;
     })();
     
     const contentPixelWidth = (() => {
-      if (screen.sections.length > 0) {
-        let offset = 0;
+      if (sectionLayoutColumns) {
         let width = 0;
-        for (const section of screen.sections) {
-          const start = offset;
-          const end = offset + section.columnCount - 1;
-          const minX = Math.max(screenActiveBounds.minX, start);
-          const maxX = Math.min(screenActiveBounds.maxX, end);
-          if (maxX >= minX) width += (maxX - minX + 1) * section.tileWidthPx;
-          offset += section.columnCount;
-        }
+        for (let x = screenActiveBounds.minX; x <= screenActiveBounds.maxX; x++) width += sectionLayoutColumns[x]?.width ?? 0;
         return width;
       }
       let width = 0;
@@ -1851,7 +1895,7 @@ const handleRightHalfTileChange = (add: boolean) => {
 
     // Full-screen pixel dimensions (used for overlay positioning in full-screen coordinate space)
     const fullScreenWidth = (() => {
-        if (screen.sections.length > 0) return screen.sections.reduce((sum, section) => sum + section.columnCount * section.tileWidthPx, 0);
+        if (sectionLayoutColumns) return sectionLayoutColumns.reduce((sum, c) => sum + c.width, 0);
         let w = 0;
         for (let x = 0; x < screenEffectiveWidth; x++) {
             const isL = screen.leftHalfTile && x === 0;
@@ -1861,7 +1905,7 @@ const handleRightHalfTileChange = (add: boolean) => {
         return w;
     })();
     const fullScreenHeight = (() => {
-        if (screen.sections.length > 0) return screen.sections[0].tileHeightPx * screenEffectiveHeight;
+        if (screen.sections.length > 0) return sectionRowOffsets.reduce((sum, off, y) => sum + ((sectionRowOffsets[y + 1] ?? off + (screen.sections[0]?.tileHeightPx ?? tileHeight)) - off), 0);
         let h = 0;
         for (let y = 0; y < screenEffectiveHeight; y++) {
             const isT = screen.topHalfTile && y === 0;
@@ -1956,29 +2000,29 @@ const handleRightHalfTileChange = (add: boolean) => {
                 }
             }
     };
-    if (screen.sections.length > 0) {
+    if (screen.sections.length > 0 && sectionLayoutColumns) {
       let tileOffset = 0;
-      let drawX = 0;
-      let globalColOffset = 0;
-      for (const section of screen.sections) {
-        const sectionStartX = globalColOffset;
-        const sectionEndX = globalColOffset + section.columnCount - 1;
-        const visibleStartX = Math.max(screenActiveBounds.minX, sectionStartX);
-        const visibleEndX = Math.min(screenActiveBounds.maxX, sectionEndX);
+      let colCursor = 0;
+      for (let si = 0; si < screen.sections.length; si++) {
+        const section = screen.sections[si];
+        const sectionColumns = sectionLayoutColumns.reduce((n, c) => n + (c.sectionIndex === si ? 1 : 0), 0);
+        const sectionStartCol = colCursor;
+        const visibleStartX = Math.max(screenActiveBounds.minX, sectionStartCol);
+        const visibleEndX = Math.min(screenActiveBounds.maxX, sectionStartCol + sectionColumns - 1);
         if (visibleStartX <= visibleEndX) {
           for (let y = screenActiveBounds.minY; y <= screenActiveBounds.maxY; y++) {
+            const drawY = (sectionRowOffsets[y] ?? 0) - (sectionRowOffsets[screenActiveBounds.minY] ?? 0);
+            const rowH = (sectionRowOffsets[y + 1] ?? sectionRowOffsets[y] + section.tileHeightPx) - (sectionRowOffsets[y] ?? 0);
             for (let x = visibleStartX; x <= visibleEndX; x++) {
-              const localX = x - sectionStartX;
-              const drawColumn = x - visibleStartX;
-              const index = tileOffset + y * section.columnCount + localX;
-              const drawY = (y - screenActiveBounds.minY) * section.tileHeightPx;
-              drawTile(screen.tiles[index], index, x, y, drawX + drawColumn * section.tileWidthPx, drawY, section.tileWidthPx, section.tileHeightPx);
+              const localX = x - sectionStartCol;
+              const index = tileOffset + y * sectionColumns + localX;
+              const drawX = (sectionColOffsets[x] ?? 0) - (sectionColOffsets[screenActiveBounds.minX] ?? 0);
+              drawTile(screen.tiles[index], index, x, y, drawX, drawY, sectionLayoutColumns[x]?.width ?? section.tileWidthPx, rowH);
             }
           }
-          drawX += (visibleEndX - visibleStartX + 1) * section.tileWidthPx;
         }
-        tileOffset += section.columnCount * screenEffectiveHeight;
-        globalColOffset += section.columnCount;
+        tileOffset += sectionColumns * screenEffectiveHeight;
+        colCursor += sectionColumns;
       }
     } else for (let y = screenActiveBounds.minY; y <= screenActiveBounds.maxY; y++) {
         const isTopHalfRow = screen.topHalfTile && y === 0;
@@ -2056,7 +2100,7 @@ const handleRightHalfTileChange = (add: boolean) => {
     // Draw dimensions overlay — positioned in full-screen coordinate space
     if (screen.showDimensions) {
         const product = products.find(p => p.id === screen.selectedProductId);
-        const screenEffW = screen.sections.length > 0 ? screen.sections.reduce((sum, section) => sum + section.columnCount, 0) : screenEffectiveWidth;
+        const screenEffW = sectionLayoutColumns ? sectionLayoutColumns.length : screenEffectiveWidth;
         const screenEffH = screenEffectiveHeight;
         const tileWmm = screen.sections.length > 0
           ? screen.sections.reduce((sum, section) => sum + (section.tileWidthMm || 0) * section.columnCount, 0) / Math.max(1, screenEffW)
@@ -2068,7 +2112,11 @@ const handleRightHalfTileChange = (add: boolean) => {
         const hasPhysical = tileWmm > 0 && tileHmm > 0;
 
         if (hasPhysical || unit === 'tiles') {
-            const physWmm = screen.sections.length > 0 ? screen.sections.reduce((sum, section) => sum + (section.tileWidthMm || 0) * section.columnCount, 0) : tileWmm * screenEffW;
+            const physWmm = sectionLayoutColumns
+              ? screen.sections.reduce((sum, section) => sum + (section.tileWidthMm || 0) * section.columnCount, 0)
+                + (screen.leftHalfTile ? (screen.sections[0]?.tileWidthMm || 0) / 2 : 0)
+                + (screen.rightHalfTile ? (screen.sections[screen.sections.length - 1]?.tileWidthMm || 0) / 2 : 0)
+              : tileWmm * screenEffW;
             const physHmm = tileHmm * screenEffH;
 
             const fmtMm = (mm: number) => `${Math.round(mm)}mm`;
