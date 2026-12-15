@@ -2,57 +2,52 @@
 
 ## Product intent & audience
 
-- Next.js app with Supabase auth; includes a signup flow with email verification.
-- Product involves managing devices organized into categories, with a "Signal Flow" feature for adding/configuring signals.
-- Admin role exists with ability to add and manage categories; admins also manage **rack equipment categories** (Equipment Library groups) with add/edit capability.
-- Includes a **Technical Document** tab with on-screen preview and downloadable PDF rendering of device layouts and data wiring connections.
-- **Pixel Map workspace** has multiple tabs: LED Grid, Wiring Diagram, Raster Map, Deliverables, Equipment, Test Video, Technical Document, plus a **Rack Drawing** tool.
-- Admin dashboard has a **Users** tab with user list and per-user activity visibility.
-- Rack Drawing targets professional AV rack documentation; current phase scope is rack appearance and equipment placement only (no cable connections, power wiring, or cable schedules).
-- Some rack equipment has IP addresses that must surface in the rack documentation UI and in PNG exports.
-- **Projects tab (implemented)**: per-row Export button (full JSON backup, re-importable), search bar filtering by project name, rows-per-page filter (5/10/20, default 5), login-screen spinner while the projects list prefetches (minimum 2 seconds).
-- **Freehand wiring feature (implemented)**: users draw connected wiring segments (data and power); power circuits show tile counts with watts and amps; segments can be combined into named lines.
-- Wiring diagrams support both data and power lines coexisting on the same canvas; separate visibility switches control which kind is shown at a time.
-- Data-line wiring rows now surface **pixel load capacity as a percentage** derived from the LED Calculator tab's saved configuration (see Decisions).
+- Next.js app with Supabase auth; signup flow with email verification.
+- Product manages LED display devices organized into categories, with a "Signal Flow" feature and a **Pixel Map workspace** (tabs: LED Grid, Wiring Diagram, Raster Map, Deliverables, Equipment, Test Video, Technical Document, plus Rack Drawing tool).
+- Admin role: manages categories (including rack equipment categories / Equipment Library groups), products, and a Users tab with per-user activity timelines.
+- Technical Document tab offers on-screen preview plus downloadable PDF of device layouts and wiring connections.
+- **Rack Drawing**: professional AV rack documentation; current scope is rack appearance and equipment placement only (no cable connections/power wiring/cable schedules). Some equipment has IP addresses surfaced in UI and PNG exports.
+- **Projects tab (implemented)**: per-row Export (full JSON backup, re-importable), name search, rows-per-page (5/10/20, default 5), login-screen spinner during prefetch (min 2s). Revisits may show cached list; refetches on sign-in.
+- **Freehand wiring (implemented)**: draw connected data and power segments; power circuits show tile counts with watts/amps (120 V and 208 V); segments combinable into named lines via "Combine" bar when 2+ same-kind rows selected; row click toggles grid highlighting.
+- Data-line rows surface **pixel load %** of one data port's capacity derived from the saved LED Calculator config (processor capacity, refresh rate, bit-depth, LED product resolution); >100% gets warning style; unavailable if calculator capacity unconfigured.
 
 ## Brand personality & voice
 
-- Terminology is professional and consistent: the old "Type" field is now **Equipment Category** (forms), **Categories** (rack sidebar), **Category** (admin table).
+- Professional, consistent terminology: "Type" field renamed to **Equipment Category** (forms), **Categories** (rack sidebar), **Category** (admin table).
 
 ## Visual design & UX direction
 
-- Auth UX includes a "Please verify your email" screen for unverified users; unverified users are blocked from the main app.
-- Category system uses color coding: categories each have an assigned color shown as color dots; device cards inherit their category's color across all surfaces.
-- Add Category dialog shows feedback when a selected color is already in use.
-- Device form distinguishes **Device Type** (technical kind) from **Display Category** (Signal Flow group) via purpose-labeled fields with helper text.
-- Technical Document device cards display width-aware port labels (long labels scale down); connection badges are larger, bold black text on colored badge (circle for short labels, pill for long). Applies to on-screen preview and PDF.
-- Admin Users tab shows total activity events and last-active columns; "View activity" opens a per-user chronological timeline dialog with summary counts.
-- **Rack Drawing**: front and rear rack views side by side as one professional documentation sheet, labeled "Front" / "Rear". Realistic rack appearance: mounting rails, rack screws, RU numbers, clear bay separation; improved RU grid and drag-and-drop feedback including cannot-fit states.
-- **Equipment image fitting**: images must fill rack-unit space without stretching/cropping; color-block style retained when Photos off or image missing; same treatment on-screen and in PNG export.
-- **RU-aware faceplate crops**: upload crop ratio is RU-aware (1U very wide, 2U moderately wide); legacy images keep old crop until replaced.
-- **Hover-only equipment labels**: names/models hidden by default, shown in overlay on hover; must not interfere with dragging.
-- **Equipment selection + collapsible right properties panel**: click selects (accent outline); panel shows preview, name, model/description, type, RU size, power, side, bay, IP; editable name and IP; remove has confirmation; updates live.
-- **PNG export labels**: downloaded PNGs always show equipment name and IP; readable at 1U, works in color and B&W.
-- **Equipment library sidebar**: groups items under colored category headings with clickable filter chips; category colors are not editable per item.
-- **Post-login landing (implemented)**: every signed-in user lands on the **Projects** tab; deep links take precedence.
-- **Login spinner (implemented)**: full-screen spinner on the login screen while projects prefetch; navigation after minimum 2 seconds and fetch complete.
-- **Projects list (implemented)**: always-visible name search; rows-per-page selector (5/10/20, default 5, resets to page 1 on change); "Showing X-Y of Z" reflects filtered list.
-- **Freehand wiring preview (implemented)**: each power circuit row shows watts plus amps at 120 V and 208 V; screen total matches for feeder sizing at either voltage. Selecting two or more rows of the same kind reveals a "Combine" bar; confirming with a name merges segments into one line. Clicking rows toggles grid highlighting.
-- **Pixel load percentage on data lines (implemented)**: each data-line row shows LED pixel count and percentage of one data port's capacity, computed from the saved LED Calculator config (processor capacity, refresh rate, bit-depth adjustments, LED product resolution). Rows over 100% get an over-capacity warning style; if calculator capacity is unconfigured, the row indicates capacity is unavailable.
-- **Wiring badges (implemented)**: short labels (A1, B1, P1) render as perfect circles; longer labels stay as readable pills. Canvas shows the **primary/main label**; backup label appears only in preview, not on the drawing.
-- **Backup badge placement (implemented)**: main badge on the first tile, backup badge on the **last tile** of the chain; both included in exports.
-- **Label edit dialog (implemented)**: pencil icon opens an in-app modal for editing line labels — data lines have separate main and backup fields; power circuits have a single circuit-label field.
-- **Per-line colors (implemented, revised)**: each newly drawn data/power line gets an auto-picked color from kind-specific palettes (data: blues/cyans/violets; power: ambers/oranges/reds). Palettes were expanded to **12 stronger colors with no repeat until all palette colors are used**, ensuring adjacent lines (e.g. D5 vs D6, P1/P3/P4) are visibly distinct. Color persists with the line and applies to canvas badges/arrows, edit dialog (color swatch + picker), preview row dots, and PNG/composite exports. Pre-existing lines keep kind colors until edited. Backup badge keeps its separate backup-port color.
-- **Line delete confirmation (implemented)**: trashcan icon opens in-app confirmation dialog ("Remove data line / power circuit?") with Cancel/Delete, replacing the browser popup.
-- **Projects list caching**: revisits can show cached data (instant tab return); list refetches on sign-in.
+- Auth UX: "Please verify your email" screen; unverified users blocked from the app.
+- Category color coding: color dots; device cards inherit category color. Add Category dialog flags duplicate colors.
+- Device form separates **Device Type** vs **Display Category** with helper text.
+- Technical Document: width-aware port labels (long labels scale down); badges larger, bold black on colored badge (circle for short labels, pill for long); on-screen and PDF.
+- **Rack Drawing**: front/rear views side by side as one sheet ("Front"/"Rear"); realistic rails, rack screws, RU numbers, bay separation; improved RU grid and drag feedback incl. cannot-fit states.
+- Equipment images fill RU space without stretching/cropping; color-block fallback when Photos off or image missing; same on-screen and PNG.
+- **RU-aware faceplate crop ratios** on upload (1U very wide, 2U moderately wide); legacy images keep old crop until replaced.
+- **Hover-only equipment labels** (names/models) via overlay; must not block dragging.
+- **Selection + collapsible right properties panel**: accent outline on select; panel shows preview, name, model/description, type, RU size, power, side, bay, IP; editable name/IP; remove with confirmation; live updates.
+- PNG export always shows equipment name and IP; readable at 1U; works in color and B&W.
+- Equipment library sidebar: colored category headings with clickable filter chips; category colors not editable per item.
+- Post-login landing: **Projects** tab for all users; deep links take precedence.
+- Wiring badges: short labels (A1, B1, P1) as perfect circles, longer as pills; canvas shows main label only; backup label only in preview. Backup badge on **last tile** of chain, main on first; both in exports.
+- Label edit dialog (pencil icon): data lines have separate main/backup fields; power circuits single circuit-label field.
+- **Per-line colors**: auto-picked from kind-specific palettes (data: blues/cyans/violets; power: ambers/oranges/reds), **12 stronger colors, no repeat until palette exhausted**; color persists to canvas badges/arrows, edit dialog, preview dots, PNG/composite exports. Pre-existing lines keep kind colors until edited; backup badge keeps its own color.
+- Line delete via trashcan opens in-app confirmation dialog ("Remove data line / power circuit?"), not browser popup.
 
 ## Decisions, constraints & rationale
 
-- Framework: Next.js. Backend/database: Supabase.
-- Email verification system implemented in-app (signup email, resend, status check, redirect on unverified sign-in).
-- No migrations or schema changes while the database service was unstable; a "database redundancy" plan was cancelled by the user.
-- **Device Type** and **Category** are intentionally separate concepts (for devices).
-- Technical Document has separate on-screen vs PDF rendering logic sharing the same label/badge behavior.
-- **Activity tracking**: dedicated activity log table with RLS (users write own events, admins read all); payload size-limited.
-- **Rack Drawing (implemented)**: front/rear side-by-side shared sheet; Single/Double-wide selector (Bay A/Bay B); single blocked while Bay B has equipment; height presets 28U/30U/32U plus custom; shrink warning dialog; width/height stored in project data; PNG export (color + B&W) with title block; older projects load as single-wide. Cables/power out of scope.
-- **Properties panel scope decided**: rename/remove only (plus I…
+- Framework: Next.js; backend/database: Supabase.
+- Email verification implemented in-app (signup email, resend, status check, redirect on unverified sign-in).
+- No migrations/schema changes while DB service unstable; "database redundancy" plan cancelled by user.
+- Device Type and Category intentionally separate for devices.
+- Technical Document has separate on-screen vs PDF rendering, sharing label/badge behavior.
+- Activity tracking: dedicated activity log table with RLS (users write own events, admins read all); payload size-limited.
+- Rack Drawing: Single/Double-wide selector (Bay A/B); single blocked while Bay B occupied; height presets 28U/30U/32U + custom; shrink warning dialog; dimensions in project data; PNG export (color + B&W) with title block; older projects load single-wide.
+- Properties panel scope: rename/remove only.
+- **Half-tile matching (user decision)**: never guess which half-tile product belongs to which full-tile product. Products are explicitly linked — admin sets a "Half Tile Link" on a half-tile product pointing to its full-tile counterpart, stored in the product library. Calculator uses that link first, falling back to size-based matching only when no link exists. Admin must set the link on the SA2.6 500x500 product (targeting ABSEN SA2.6 1000x500) for results to be correct.
+
+## Open questions & assumptions
+
+- Assumption: admin will complete the half-tile link assignments; until then calculator falls back to size-based matching which may pick wrong products.
+- Whether other half/full tile products besides SA2.6 need links — pending admin input.
+- Assume only admins can edit product links (consistent with product management being admin-scoped).
