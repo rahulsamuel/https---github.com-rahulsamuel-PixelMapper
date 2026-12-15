@@ -243,7 +243,7 @@ export function LedGrid() {
     const mouseCssY = e.clientY - rect.top;
     const gridX = mouseCssX / zoom;
     const gridY = mouseCssY / zoom;
-    const tileIndex = hitTestTile(gridX, gridY, layoutRef.current, effectiveScreenWidth, effectiveScreenHeight, hasSections, sections);
+    const tileIndex = hitTestTile(gridX, gridY, layoutRef.current, effectiveScreenWidth, effectiveScreenHeight, hasSections, sections, leftHalfTile, rightHalfTile);
     if (tileIndex !== null) {
       const tile = tiles[tileIndex];
       if (tile) handleTileClick(tile.id);

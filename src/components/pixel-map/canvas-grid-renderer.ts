@@ -60,8 +60,14 @@ export function computeGridLayout(
 ): GridLayout {
   if (hasSections) {
     const sectionPixelXOffsets = [0];
-    for (const section of sections) {
-      sectionPixelXOffsets.push(sectionPixelXOffsets[sectionPixelXOffsets.length - 1] + section.tileWidthPx * section.columnCount);
+    const sectionTileColumns = sections.map((section, index) => section.columnCount +
+      (index === 0 && screen.leftHalfTile ? 1 : 0) +
+      (index === sections.length - 1 && screen.rightHalfTile ? 1 : 0));
+    for (let index = 0; index < sections.length; index++) {
+      const section = sections[index];
+      const leftHalfWidth = index === 0 && screen.leftHalfTile ? section.tileWidthPx / 2 : 0;
+      const rightHalfWidth = index === sections.length - 1 && screen.rightHalfTile ? section.tileWidthPx / 2 : 0;
+      sectionPixelXOffsets.push(sectionPixelXOffsets[sectionPixelXOffsets.length - 1] + leftHalfWidth + section.tileWidthPx * section.columnCount + rightHalfWidth);
     }
     const sectionTileHeight = sections[0]?.tileHeightPx ?? screen.dimensions.tileHeight;
     const sectionRowPixelOffsets = [0];
@@ -72,9 +78,9 @@ export function computeGridLayout(
     }
     const sectionTileOffsets: number[] = [];
     let cumulative = 0;
-    for (const section of sections) {
+    for (const columnCount of sectionTileColumns) {
       sectionTileOffsets.push(cumulative);
-      cumulative += section.columnCount * effectiveScreenHeight;
+      cumulative += columnCount * effectiveScreenHeight;
     }
     const totalGridPixelWidth = sectionPixelXOffsets[sectionPixelXOffsets.length - 1] || 0;
     const totalGridPixelHeight = sectionRowPixelOffsets[effectiveScreenHeight] || 0;
@@ -352,22 +358,28 @@ export function renderGridToCanvas(
     let globalColOffset = 0;
     for (let si = 0; si < params.sections.length; si++) {
       const section = params.sections[si];
-      const sectionX = (layout.sectionPixelXOffsets[si] ?? 0);
+      const isFirstSection = si === 0;
+      const isLastSection = si === params.sections.length - 1;
+      const sectionColumns = section.columnCount + (isFirstSection && params.leftHalfTile ? 1 : 0) + (isLastSection && params.rightHalfTile ? 1 : 0);
+      const sectionX = layout.sectionPixelXOffsets[si] ?? 0;
       for (let y = 0; y < params.effectiveScreenHeight; y++) {
         const isTopHalf = params.topHalfTile && y === 0;
         const isBottomHalf = params.bottomHalfTile && y === params.effectiveScreenHeight - 1;
         const rowH = (isTopHalf || isBottomHalf) ? section.tileHeightPx / 2 : section.tileHeightPx;
         const rowY = layout.sectionRowPixelOffsets[y] ?? 0;
-        for (let x = 0; x < section.columnCount; x++) {
-          const index = tileOffset + y * section.columnCount + x;
+        let columnX = sectionX;
+        for (let x = 0; x < sectionColumns; x++) {
+          const isLeftHalf = isFirstSection && params.leftHalfTile && x === 0;
+          const isRightHalf = isLastSection && params.rightHalfTile && x === sectionColumns - 1;
+          const colW = (isLeftHalf || isRightHalf) ? section.tileWidthPx / 2 : section.tileWidthPx;
+          const index = tileOffset + y * sectionColumns + x;
           const tile = params.tiles[index];
-          if (!tile) continue;
-          const drawX = sectionX + x * section.tileWidthPx;
-          drawTile(tile, index, globalColOffset + x, y, drawX, rowY, section.tileWidthPx, rowH);
+          if (tile) drawTile(tile, index, globalColOffset + x, y, columnX, rowY, colW, rowH);
+          columnX += colW;
         }
       }
-      tileOffset += section.columnCount * params.effectiveScreenHeight;
-      globalColOffset += section.columnCount;
+      tileOffset += sectionColumns * params.effectiveScreenHeight;
+      globalColOffset += sectionColumns;
     }
   } else {
     for (let y = 0; y < params.effectiveScreenHeight; y++) {
@@ -403,25 +415,41 @@ export function hitTestTile(
   effectiveScreenHeight: number,
   hasSections: boolean,
   sections: ScreenSection[],
+  leftHalfTile = false,
+  rightHalfTile = false,
 ): number | null {
   if (hasSections) {
     let tileOffset = 0;
     for (let si = 0; si < sections.length; si++) {
       const section = sections[si];
+      const isFirstSection = si === 0;
+      const isLastSection = si === sections.length - 1;
+      const sectionColumns = section.columnCount + (isFirstSection && sections.length > 0 ? 1 : 0) + (isLastSection && sections.length > 0 ? 1 : 0);
+      const leftHalf = isFirstSection && leftHalfTile;
+      const rightHalf = isLastSection && rightHalfTile;
       const sectionX = layout.sectionPixelXOffsets[si] ?? 0;
-      const sectionW = section.tileWidthPx * section.columnCount;
+      const sectionW = section.tileWidthPx * section.columnCount + (leftHalf ? section.tileWidthPx / 2 : 0) + (rightHalf ? section.tileWidthPx / 2 : 0);
       if (mouseGridX < sectionX || mouseGridX >= sectionX + sectionW) {
-        tileOffset += section.columnCount * effectiveScreenHeight;
+        tileOffset += sectionColumns * effectiveScreenHeight;
         continue;
       }
-      const localX = Math.floor((mouseGridX - sectionX) / section.tileWidthPx);
-      if (localX < 0 || localX >= section.columnCount) return null;
-      // Find y by scanning row offsets
+      let localX = 0;
+      let columnX = sectionX;
+      for (let x = 0; x < sectionColumns; x++) {
+        const isLeftHalf = leftHalf && x === 0;
+        const isRightHalf = rightHalf && x === sectionColumns - 1;
+        const columnW = (isLeftHalf || isRightHalf) ? section.tileWidthPx / 2 : section.tileWidthPx;
+        if (mouseGridX >= columnX && mouseGridX < columnX + columnW) {
+          localX = x;
+          break;
+        }
+        columnX += columnW;
+      }
       for (let y = 0; y < effectiveScreenHeight; y++) {
         const rowTop = layout.sectionRowPixelOffsets[y] ?? 0;
         const rowBottom = layout.sectionRowPixelOffsets[y + 1] ?? 0;
         if (mouseGridY >= rowTop && mouseGridY < rowBottom) {
-          return tileOffset + y * section.columnCount + localX;
+          return tileOffset + y * sectionColumns + localX;
         }
       }
       return null;
