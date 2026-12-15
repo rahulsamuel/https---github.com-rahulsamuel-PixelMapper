@@ -135,6 +135,7 @@ export function DeliverablesView() {
       for (const screen of debouncedSelectedScreens) {
         const effectiveWidth = screen.sections.length > 0
           ? screen.sections.reduce((total, section) => total + section.columnCount, 0)
+            + (screen.leftHalfTile ? 1 : 0) + (screen.rightHalfTile ? 1 : 0)
           : screen.dimensions.screenWidth + (screen.leftHalfTile ? 1 : 0) + (screen.rightHalfTile ? 1 : 0);
         const effectiveHeight = screen.dimensions.screenHeight + (screen.topHalfTile ? 1 : 0) + (screen.bottomHalfTile ? 1 : 0);
         const fullBounds = { minX: 0, minY: 0, maxX: effectiveWidth - 1, maxY: effectiveHeight - 1 };
@@ -155,9 +156,11 @@ export function DeliverablesView() {
       const halfColumns = (screen.leftHalfTile ? 0.5 : 0) + (screen.rightHalfTile ? 0.5 : 0);
       const halfRows = (screen.topHalfTile ? 0.5 : 0) + (screen.bottomHalfTile ? 0.5 : 0);
       const effectiveHeightTiles = screen.dimensions.screenHeight + halfRows;
+      const effectiveWidthTiles = screen.dimensions.screenWidth + halfColumns;
       const resWidth = hasSections
         ? screen.sections.reduce((total, section) => total + section.columnCount * section.tileWidthPx, 0)
-        : (screen.dimensions.screenWidth + halfColumns) * screen.dimensions.tileWidth;
+          + halfColumns * (screen.sections[0]?.tileWidthPx ?? screen.dimensions.tileWidth)
+        : effectiveWidthTiles * screen.dimensions.tileWidth;
       const resHeight = hasSections
         ? (screen.sections[0]?.tileHeightPx ?? screen.dimensions.tileHeight) * effectiveHeightTiles
         : effectiveHeightTiles * screen.dimensions.tileHeight;
@@ -180,9 +183,9 @@ export function DeliverablesView() {
           productName: `${entry.product.productName}${sizeLabel}`,
           dimensions: `${entry.product.tileWidthPx} × ${entry.product.tileHeightPx} px`,
         });
-        const halfWidthScale = !entry.section && (screen.leftHalfTile || screen.rightHalfTile) ? 0.5 : 1;
-        const halfHeightScale = !entry.section && (screen.topHalfTile || screen.bottomHalfTile) ? 0.5 : 1;
-        if (!entry.section && (halfWidthScale < 1 || halfHeightScale < 1)) {
+        const halfWidthScale = (screen.leftHalfTile || screen.rightHalfTile) ? 0.5 : 1;
+        const halfHeightScale = (screen.topHalfTile || screen.bottomHalfTile) ? 0.5 : 1;
+        if (halfWidthScale < 1 || halfHeightScale < 1) {
           const halfWidthMm = (widthMm ?? 0) * halfWidthScale;
           const halfHeightMm = (heightMm ?? 0) * halfHeightScale;
           const halfSizeLabel = halfWidthMm && halfHeightMm ? ` (${Math.round(halfWidthMm)}x${Math.round(halfHeightMm)})` : '';
@@ -202,7 +205,8 @@ export function DeliverablesView() {
       let physWmm = 0;
       let physHmm = 0;
       if (hasSections) {
-        physWmm = screen.sections.reduce((sum, section) => sum + (section.tileWidthMm || 0) * section.columnCount, 0);
+        physWmm = screen.sections.reduce((sum, section) => sum + (section.tileWidthMm || 0) * section.columnCount, 0)
+          + halfColumns * (screen.sections[0]?.tileWidthMm || 0);
         physHmm = (screen.sections[0]?.tileHeightMm || 0) * effectiveHeightTiles;
       } else {
         const screenProduct = products.find((p: LedProduct) => p.id === screen.selectedProductId);
