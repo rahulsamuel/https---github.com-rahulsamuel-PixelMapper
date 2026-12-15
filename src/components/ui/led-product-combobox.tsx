@@ -17,6 +17,7 @@ interface Props {
   onChange: (id: string) => void;
   placeholder?: string;
   includeCustom?: boolean;
+  allowClear?: boolean;
   className?: string;
 }
 
@@ -26,6 +27,7 @@ export function LedProductCombobox({
   onChange,
   placeholder = 'Search LED products…',
   includeCustom = false,
+  allowClear = false,
   className,
 }: Props) {
   const [open, setOpen] = useState(false);
@@ -131,7 +133,9 @@ export function LedProductCombobox({
     setQuery('');
   }
 
-  const totalResults = grouped.reduce((s, [, items]) => s + items.length, 0) + (includeCustom && (!query || 'custom'.includes(query.toLowerCase())) ? 1 : 0);
+  const totalResults = grouped.reduce((s, [, items]) => s + items.length, 0)
+    + (allowClear && (!query || 'no linked half tile'.includes(query.toLowerCase())) ? 1 : 0)
+    + (includeCustom && (!query || 'custom'.includes(query.toLowerCase())) ? 1 : 0);
 
   return (
     <div ref={containerRef} className={cn('relative min-w-0', className)}>
@@ -176,6 +180,20 @@ export function LedProductCombobox({
           <div className="max-h-64 overflow-y-auto">
             {totalResults === 0 && (
               <p className="px-3 py-4 text-sm text-muted-foreground text-center">No products found.</p>
+            )}
+
+            {allowClear && (!query || 'no linked half tile'.includes(query.toLowerCase())) && (
+              <button
+                type="button"
+                onClick={() => handleSelect('')}
+                className={cn(
+                  'w-full flex items-center justify-between px-3 py-2 text-sm hover:bg-accent transition-colors text-left',
+                  !value && 'bg-accent/60'
+                )}
+              >
+                <span className="font-medium text-muted-foreground">No linked half tile</span>
+                {!value && <Check className="w-4 h-4 text-primary" />}
+              </button>
             )}
 
             {/* Custom option */}
