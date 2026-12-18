@@ -666,7 +666,7 @@ export function LandingPage() {
       </section>
 
       {/* ═══════════════════ TESTIMONIALS ═══════════════════ */}
-      <section className="py-24 lg:py-32 border-t border-border/30 bg-muted/20">
+      <section hidden className="py-24 lg:py-32 border-t border-border/30 bg-muted/20">
         <div className="container px-4 md:px-8">
           <div className="text-center mb-12 space-y-3">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-border text-xs text-muted-foreground font-medium">
