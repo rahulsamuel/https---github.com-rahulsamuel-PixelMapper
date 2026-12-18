@@ -7,10 +7,10 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Client-Info, Apikey",
 };
 
-/** Stripe Price IDs for each tier. Set these in edge function secrets after creating
- * recurring prices in the Stripe dashboard. Checkout refuses to start without them. */
-const STRIPE_PRICE_BASIC = Deno.env.get("STRIPE_PRICE_BASIC") ?? "";
-const STRIPE_PRICE_PRO = Deno.env.get("STRIPE_PRICE_PRO") ?? "";
+/** Stripe Price IDs for each tier. Env overrides win; the fallbacks are the live
+ * recurring prices created in the Stripe dashboard (price IDs are not sensitive). */
+const STRIPE_PRICE_BASIC = Deno.env.get("STRIPE_PRICE_BASIC") ?? "price_1UntVbEVGyB6dc3kW9g6LsxQ";
+const STRIPE_PRICE_PRO = Deno.env.get("STRIPE_PRICE_PRO") ?? "price_1UntVtEVGyB6dc3kBPgCwJMa";
 
 function jsonResponse(body: unknown, status: number) {
   return new Response(JSON.stringify(body), {
