@@ -15,13 +15,14 @@ import {
   Shield, User, Package, Activity,
   X,
   Mail, MailOpen, Trash, Receipt as ReceiptIcon, ChevronLeft, ChevronRight,
-  Eye, Download, ShoppingCart,
+  Eye, EyeOff, Download, ShoppingCart,
 } from 'lucide-react';
 import { formatCents } from '@/lib/format-cents';
 import { formatReceiptDate, type Receipt, type ReceiptItem } from '@/lib/receipts';
 import { downloadReceiptPdf } from '@/lib/receipt-pdf';
 import { ReceiptDetailDialog } from '@/components/receipts/receipt-detail-dialog';
 import { UserActivityDialog } from '@/components/admin/user-activity-dialog';
+import { TabVisibilityPanel } from '@/components/admin/tab-visibility-panel';
 import type { ActivityEvent } from '@/lib/user-activity';
 
 const DOWNLOAD_TYPE_LABEL: Record<string, string> = {
@@ -405,6 +406,7 @@ function TrackingPageInner() {
               {unreadMessageCount > 0 && <Badge variant="destructive" className="ml-1 h-4 px-1 text-[10px]">{unreadMessageCount}</Badge>}
             </TabsTrigger>
             <TabsTrigger value="purchases" className="gap-1.5"><ReceiptIcon className="h-3.5 w-3.5" />Purchases</TabsTrigger>
+            <TabsTrigger value="tab-visibility" className="gap-1.5"><EyeOff className="h-3.5 w-3.5" />Tab Visibility</TabsTrigger>
           </TabsList>
 
           {/* Users Tab */}
@@ -696,6 +698,11 @@ function TrackingPageInner() {
               label="receipts"
               onPageChange={p => setPageFor('purchases', p)}
             />
+          </TabsContent>
+
+          {/* Tab Visibility Tab */}
+          <TabsContent value="tab-visibility" className="space-y-4">
+            <TabVisibilityPanel />
           </TabsContent>
         </Tabs>
       </div>

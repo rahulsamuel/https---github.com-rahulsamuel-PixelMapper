@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import './globals.css';
 import { Toaster } from "@/components/ui/toaster";
 import { AuthProvider } from '@/contexts/auth-context';
+import { AuthenticatedDataLoader } from '@/components/layout/authenticated-data-loader';
 import { SaveActivityProvider } from '@/contexts/save-activity-context';
 import { GlobalHeader } from '@/components/layout/global-header';
 import { FeedbackPromptProvider } from '@/components/feedback/feedback-prompt';
@@ -27,6 +28,7 @@ export default function RootLayout({
       <head />
       <body className="font-body antialiased min-h-svh">
         <AuthProvider>
+          <AuthenticatedDataLoader />
           <ActivityTracker />
           <SaveActivityProvider>
           <FeedbackPromptProvider>

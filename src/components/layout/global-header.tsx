@@ -20,6 +20,7 @@ import {
 import { LogOut, User, ShieldCheck, Menu, X, Package, Plus, Receipt, Cpu, Cable, Server, Box, LineChart, MessageSquare, Boxes } from 'lucide-react';
 import { useAuth } from '@/contexts/auth-context';
 import { getAccessState } from '@/lib/subscription';
+import { useHiddenTabsStore, type TabKey } from '@/lib/tab-visibility';
 import { cn } from '@/lib/utils';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -41,14 +42,14 @@ const adminItems = [
   { href: '/admin/feedback',            label: 'Feedback',        icon: MessageSquare },
 ];
 
-const navItems = [
-  { href: '/app',          label: 'Pixel Map' },
-  { href: '/calculator',   label: 'LED Calculator' },
-  { href: '/power-data',   label: 'Power & Data' },
-  { href: '/hardware-list', label: 'Hardware List' },
-  { href: '/rack-drawing', label: 'Rack Drawing' },
-  { href: '/signal-flow',   label: 'Signal Flow' },
-  { href: '/pre-visual',   label: 'Pre-Visual' },
+const navItems: { href: string; label: string; tab: TabKey }[] = [
+  { href: '/app',          label: 'Pixel Map', tab: 'pixel-map' },
+  { href: '/calculator',   label: 'LED Calculator', tab: 'calculator' },
+  { href: '/power-data',   label: 'Power & Data', tab: 'power-data' },
+  { href: '/hardware-list', label: 'Hardware List', tab: 'hardware-list' },
+  { href: '/rack-drawing', label: 'Rack Drawing', tab: 'rack-drawing' },
+  { href: '/signal-flow',   label: 'Signal Flow', tab: 'signal-flow' },
+  { href: '/pre-visual',   label: 'Pre-Visual', tab: 'pre-visual' },
 ];
 
 export function GlobalHeader() {
@@ -69,6 +70,9 @@ export function GlobalHeader() {
   );
   const canSeeTools = !!user && access.state !== 'expired';
 
+  const hiddenTabs = useHiddenTabsStore((s) => s.hiddenTabs);
+  const isHidden = (tab: TabKey) => hiddenTabs.has(tab) && !isAdmin;
+
   const isActive = (href: string) => pathname.startsWith(href);
 
   return (
@@ -82,7 +86,7 @@ export function GlobalHeader() {
 
         {/* Desktop nav */}
         <nav className="hidden md:flex items-center gap-1 flex-1">
-          {user && canSeeTools && (
+          {user && canSeeTools && !isHidden('projects') && (
             <Link href="/projects">
               <Button
                 variant="ghost"
@@ -98,7 +102,7 @@ export function GlobalHeader() {
               </Button>
             </Link>
           )}
-          {canSeeTools && navItems.map((item) => (
+          {canSeeTools && navItems.filter((item) => !isHidden(item.tab)).map((item) => (
             <Link key={item.href} href={item.href}>
               <Button
                 variant="ghost"
@@ -120,7 +124,7 @@ export function GlobalHeader() {
         <div className="hidden md:flex items-center gap-2 ml-auto shrink-0">
           {user ? (
             <>
-              {canSeeTools && (
+              {canSeeTools && !isHidden('my-products') && !isHidden('add-led') && (
                 <>
                   <Link href="/my-products">
                     <Button variant="ghost" size="sm" className={cn(
@@ -224,7 +228,7 @@ export function GlobalHeader() {
       {/* Mobile nav drawer */}
       {mobileOpen && (
         <div className="md:hidden border-t border-border/50 bg-background/95 backdrop-blur-md px-4 py-3 flex flex-col gap-1">
-          {canSeeTools && navItems.map((item) => (
+          {canSeeTools && navItems.filter((item) => !isHidden(item.tab)).map((item) => (
             <Link key={item.href} href={item.href} onClick={() => setMobileOpen(false)}>
               <div className={cn(
                 'flex items-center px-3 py-2 rounded-lg text-sm transition-colors',
@@ -239,21 +243,25 @@ export function GlobalHeader() {
           <div className="border-t border-border/50 mt-2 pt-2 flex flex-col gap-1">
             {user ? (
               <>
-                <Link href="/my-products" onClick={() => setMobileOpen(false)}>
-                  <div className={cn(
-                    'flex items-center gap-2 px-3 py-2 rounded-lg text-sm transition-colors',
-                    isActive('/my-products') ? 'bg-primary/12 text-primary font-medium' : 'text-muted-foreground hover:text-foreground hover:bg-muted'
-                  )}>
-                    <Package className="h-3.5 w-3.5" />
-                    My Products
-                  </div>
-                </Link>
-                <Link href="/add-led" onClick={() => setMobileOpen(false)}>
-                  <div className="flex items-center gap-2 px-3 py-2 rounded-lg text-sm text-muted-foreground hover:text-foreground hover:bg-muted transition-colors">
-                    <Plus className="h-3.5 w-3.5" />
-                    Add LED Product
-                  </div>
-                </Link>
+                {canSeeTools && !isHidden('my-products') && (
+                  <Link href="/my-products" onClick={() => setMobileOpen(false)}>
+                    <div className={cn(
+                      'flex items-center gap-2 px-3 py-2 rounded-lg text-sm transition-colors',
+                      isActive('/my-products') ? 'bg-primary/12 text-primary font-medium' : 'text-muted-foreground hover:text-foreground hover:bg-muted'
+                    )}>
+                      <Package className="h-3.5 w-3.5" />
+                      My Products
+                    </div>
+                  </Link>
+                )}
+                {canSeeTools && !isHidden('add-led') && (
+                  <Link href="/add-led" onClick={() => setMobileOpen(false)}>
+                    <div className="flex items-center gap-2 px-3 py-2 rounded-lg text-sm text-muted-foreground hover:text-foreground hover:bg-muted transition-colors">
+                      <Plus className="h-3.5 w-3.5" />
+                      Add LED Product
+                    </div>
+                  </Link>
+                )}
                 {user?.email === 'rahulsamuel@gmail.com' && adminItems.map(({ href, label, icon: Icon }) => (
                   <Link key={href} href={href} onClick={() => setMobileOpen(false)}>
                     <div className={cn(

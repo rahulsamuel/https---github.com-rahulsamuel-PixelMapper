@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/contexts/auth-context";
 import { getAccessState } from "@/lib/subscription";
+import { useHiddenTabsStore, type TabKey } from "@/lib/tab-visibility";
 import { Logo } from "@/components/logo";
 import { cn } from "@/lib/utils";
 import {
@@ -35,14 +36,14 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 
-const navItems = [
+const navItems: { href: string; label: string; icon: React.ElementType; exact?: boolean; tab?: TabKey }[] = [
   { href: "/", label: "Home", icon: Home, exact: true },
-  { href: "/app", label: "Pixel Map", icon: LayoutGrid },
-  { href: "/calculator", label: "LED Calculator", icon: Calculator },
-  { href: "/power-data", label: "Power & Data", icon: Zap },
-  { href: "/rack-drawing", label: "Rack Drawing", icon: Server },
-  { href: "/signal-flow", label: "Signal Flow", icon: Cable },
-  { href: "/pre-visual", label: "Pre-Visual", icon: Box },
+  { href: "/app", label: "Pixel Map", icon: LayoutGrid, tab: "pixel-map" },
+  { href: "/calculator", label: "LED Calculator", icon: Calculator, tab: "calculator" },
+  { href: "/power-data", label: "Power & Data", icon: Zap, tab: "power-data" },
+  { href: "/rack-drawing", label: "Rack Drawing", icon: Server, tab: "rack-drawing" },
+  { href: "/signal-flow", label: "Signal Flow", icon: Cable, tab: "signal-flow" },
+  { href: "/pre-visual", label: "Pre-Visual", icon: Box, tab: "pre-visual" },
 ];
 
 function NavItem({
@@ -111,6 +112,9 @@ export function AppSidebar() {
   );
   const canSeeTools = !!user && access.state !== 'expired';
 
+  const hiddenTabs = useHiddenTabsStore((s) => s.hiddenTabs);
+  const isHidden = (tab?: TabKey) => !!tab && hiddenTabs.has(tab) && !isAdmin;
+
   const isActive = (href: string, exact?: boolean) => {
     if (exact) return pathname === href;
     return pathname.startsWith(href);
@@ -138,7 +142,7 @@ export function AppSidebar() {
         )}
         <SidebarMenu className="gap-0.5">
           {navItems
-            .filter((item) => item.exact || canSeeTools)
+            .filter((item) => item.exact || (canSeeTools && !isHidden(item.tab)))
             .map((item) => (
               <NavItem
                 key={item.href}
