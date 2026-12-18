@@ -19,6 +19,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { LogOut, User, ShieldCheck, Menu, X, Package, Plus, Receipt, Cpu, Cable, Server, Box, LineChart, MessageSquare, Boxes } from 'lucide-react';
 import { useAuth } from '@/contexts/auth-context';
+import { getAccessState } from '@/lib/subscription';
 import { cn } from '@/lib/utils';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -52,9 +53,21 @@ const navItems = [
 
 export function GlobalHeader() {
   const pathname = usePathname();
-  const { user, signOut } = useAuth();
+  const { user, isAdmin, subscription, signOut } = useAuth();
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
+
+  const access = getAccessState(
+    subscription ?? {
+      tier: 'none',
+      tierSource: 'none',
+      subscriptionStatus: null,
+      currentPeriodEnd: null,
+      createdAt: null,
+    },
+    isAdmin,
+  );
+  const canSeeTools = !!user && access.state !== 'expired';
 
   const isActive = (href: string) => pathname.startsWith(href);
 
@@ -69,7 +82,7 @@ export function GlobalHeader() {
 
         {/* Desktop nav */}
         <nav className="hidden md:flex items-center gap-1 flex-1">
-          {user && (
+          {user && canSeeTools && (
             <Link href="/projects">
               <Button
                 variant="ghost"
@@ -85,7 +98,7 @@ export function GlobalHeader() {
               </Button>
             </Link>
           )}
-          {navItems.map((item) => (
+          {canSeeTools && navItems.map((item) => (
             <Link key={item.href} href={item.href}>
               <Button
                 variant="ghost"
@@ -107,21 +120,25 @@ export function GlobalHeader() {
         <div className="hidden md:flex items-center gap-2 ml-auto shrink-0">
           {user ? (
             <>
-              <Link href="/my-products">
-                <Button variant="ghost" size="sm" className={cn(
-                  'h-8 px-3 text-sm gap-1.5 rounded-lg transition-colors',
-                  isActive('/my-products') ? 'bg-primary/12 text-primary font-medium' : 'text-muted-foreground hover:text-foreground hover:bg-muted'
-                )}>
-                  <Package className="h-3.5 w-3.5" />
-                  My Products
-                </Button>
-              </Link>
-              <Link href="/add-led">
-                <Button size="sm" className="h-8 px-3 text-sm gap-1.5">
-                  <Plus className="h-3.5 w-3.5" />
-                  Add LED Product
-                </Button>
-              </Link>
+              {canSeeTools && (
+                <>
+                  <Link href="/my-products">
+                    <Button variant="ghost" size="sm" className={cn(
+                      'h-8 px-3 text-sm gap-1.5 rounded-lg transition-colors',
+                      isActive('/my-products') ? 'bg-primary/12 text-primary font-medium' : 'text-muted-foreground hover:text-foreground hover:bg-muted'
+                    )}>
+                      <Package className="h-3.5 w-3.5" />
+                      My Products
+                    </Button>
+                  </Link>
+                  <Link href="/add-led">
+                    <Button size="sm" className="h-8 px-3 text-sm gap-1.5">
+                      <Plus className="h-3.5 w-3.5" />
+                      Add LED Product
+                    </Button>
+                  </Link>
+                </>
+              )}
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button variant="ghost" size="sm" className="relative h-8 w-8 rounded-full p-0">
@@ -140,9 +157,9 @@ export function GlobalHeader() {
                     </div>
                   </DropdownMenuLabel>
                   <DropdownMenuSeparator />
-                  <DropdownMenuItem onClick={() => router.push('/app')}>
+                  <DropdownMenuItem onClick={() => router.push('/account')}>
                     <User className="mr-2 h-4 w-4" />
-                    <span>Profile</span>
+                    <span>My Account</span>
                   </DropdownMenuItem>
                   <DropdownMenuItem onClick={() => router.push('/receipts')}>
                     <Receipt className="mr-2 h-4 w-4" />
@@ -175,12 +192,22 @@ export function GlobalHeader() {
               </DropdownMenu>
             </>
           ) : (
-            <Link href="/login">
-              <Button variant="ghost" size="sm" className="h-8 px-3 text-sm gap-1.5">
-                <User className="h-3.5 w-3.5" />
-                Login
-              </Button>
-            </Link>
+            <>
+              <Link href="/pricing">
+                <Button variant="ghost" size="sm" className={cn(
+                  'h-8 px-3 text-sm rounded-lg transition-colors',
+                  isActive('/pricing') ? 'bg-primary/12 text-primary font-medium' : 'text-muted-foreground hover:text-foreground hover:bg-muted'
+                )}>
+                  Pricing
+                </Button>
+              </Link>
+              <Link href="/login">
+                <Button variant="ghost" size="sm" className="h-8 px-3 text-sm gap-1.5">
+                  <User className="h-3.5 w-3.5" />
+                  Login
+                </Button>
+              </Link>
+            </>
           )}
         </div>
 
@@ -197,7 +224,7 @@ export function GlobalHeader() {
       {/* Mobile nav drawer */}
       {mobileOpen && (
         <div className="md:hidden border-t border-border/50 bg-background/95 backdrop-blur-md px-4 py-3 flex flex-col gap-1">
-          {navItems.map((item) => (
+          {canSeeTools && navItems.map((item) => (
             <Link key={item.href} href={item.href} onClick={() => setMobileOpen(false)}>
               <div className={cn(
                 'flex items-center px-3 py-2 rounded-lg text-sm transition-colors',
@@ -256,12 +283,22 @@ export function GlobalHeader() {
                 </button>
               </>
             ) : (
-              <Link href="/login" onClick={() => setMobileOpen(false)}>
-                <div className="flex items-center gap-2 px-3 py-2 rounded-lg text-sm text-muted-foreground hover:text-foreground hover:bg-muted transition-colors">
-                  <User className="h-3.5 w-3.5" />
-                  Login
-                </div>
-              </Link>
+              <>
+                <Link href="/pricing" onClick={() => setMobileOpen(false)}>
+                  <div className={cn(
+                    'flex items-center px-3 py-2 rounded-lg text-sm transition-colors',
+                    isActive('/pricing') ? 'bg-primary/12 text-primary font-medium' : 'text-muted-foreground hover:text-foreground hover:bg-muted'
+                  )}>
+                    Pricing
+                  </div>
+                </Link>
+                <Link href="/login" onClick={() => setMobileOpen(false)}>
+                  <div className="flex items-center gap-2 px-3 py-2 rounded-lg text-sm text-muted-foreground hover:text-foreground hover:bg-muted transition-colors">
+                    <User className="h-3.5 w-3.5" />
+                    Login
+                  </div>
+                </Link>
+              </>
             )}
           </div>
         </div>

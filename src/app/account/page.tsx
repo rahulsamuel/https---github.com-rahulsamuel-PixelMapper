@@ -5,6 +5,7 @@ import { useSearchParams } from 'next/navigation';
 import { RequireAuth } from '@/components/auth/require-auth';
 import { SubscriptionManager } from '@/components/settings/subscription-manager';
 import { BillingHistory } from '@/components/settings/billing-history';
+import { PaymentMethods } from '@/components/settings/payment-methods';
 
 function SubscriptionSuccessBanner() {
   const params = useSearchParams();
@@ -39,6 +40,7 @@ export default function AccountPage() {
         <p className="mt-1 text-muted-foreground">Manage your subscription.</p>
         <div className="mt-8 space-y-6">
           <SubscriptionManager />
+          <PaymentMethods />
           <BillingHistory />
         </div>
       </div>

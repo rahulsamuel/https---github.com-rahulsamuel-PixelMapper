@@ -15,6 +15,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { useAuth } from "@/contexts/auth-context";
+import { getAccessState } from "@/lib/subscription";
 import { Logo } from "@/components/logo";
 import { cn } from "@/lib/utils";
 import {
@@ -94,9 +95,21 @@ function NavItem({
 
 export function AppSidebar() {
   const pathname = usePathname();
-  const { user, signOut } = useAuth();
+  const { user, isAdmin, subscription, signOut } = useAuth();
   const { state } = useSidebar();
   const collapsed = state === "collapsed";
+
+  const access = getAccessState(
+    subscription ?? {
+      tier: 'none',
+      tierSource: 'none',
+      subscriptionStatus: null,
+      currentPeriodEnd: null,
+      createdAt: null,
+    },
+    isAdmin,
+  );
+  const canSeeTools = !!user && access.state !== 'expired';
 
   const isActive = (href: string, exact?: boolean) => {
     if (exact) return pathname === href;
@@ -124,19 +137,21 @@ export function AppSidebar() {
           </div>
         )}
         <SidebarMenu className="gap-0.5">
-          {navItems.map((item) => (
-            <NavItem
-              key={item.href}
-              href={item.href}
-              label={item.label}
-              icon={item.icon}
-              exact={item.exact}
-              isActive={isActive(item.href, item.exact)}
-            />
-          ))}
+          {navItems
+            .filter((item) => item.exact || canSeeTools)
+            .map((item) => (
+              <NavItem
+                key={item.href}
+                href={item.href}
+                label={item.label}
+                icon={item.icon}
+                exact={item.exact}
+                isActive={isActive(item.href, item.exact)}
+              />
+            ))}
         </SidebarMenu>
 
-        {user && (
+        {isAdmin && (
           <>
             <SidebarSeparator className="my-3 mx-0 opacity-40" />
             {!collapsed && (

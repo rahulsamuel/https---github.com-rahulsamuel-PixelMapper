@@ -753,6 +753,7 @@ export function LandingPage() {
             </div>
             <nav className="flex flex-wrap justify-center gap-x-6 gap-y-2">
               {[
+                { href: '/pricing', label: 'Pricing' },
                 { href: '/legal/terms', label: 'Terms' },
                 { href: '/legal/privacy', label: 'Privacy' },
                 { href: '/contact', label: 'Contact' },

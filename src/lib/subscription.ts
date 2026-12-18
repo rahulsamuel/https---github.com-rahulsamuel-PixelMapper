@@ -158,3 +158,16 @@ export async function fetchSubscriptionInvoices(accessToken: string): Promise<In
   }
   return Array.isArray(json?.invoices) ? (json.invoices as InvoiceLine[]) : [];
 }
+
+export async function openBillingPortal(accessToken: string): Promise<string> {
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
+  const res = await fetch(`${supabaseUrl}/functions/v1/create-billing-portal`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+  const json = await res.json().catch(() => null);
+  if (!res.ok || !json?.url) {
+    throw new Error(json?.error || `Could not open payment settings (${res.status}).`);
+  }
+  return json.url as string;
+}
