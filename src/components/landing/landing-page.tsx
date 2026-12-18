@@ -13,6 +13,7 @@ import {
 import { Logo } from '../logo';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/contexts/auth-context';
+import { ProductDemo } from './product-demo';
 
 /* ─── Data ─── */
 
@@ -357,6 +358,8 @@ export function LandingPage() {
           </div>
         </div>
       </section>
+
+      <ProductDemo />
 
       {/* ═══════════════════ FEATURES ═══════════════════ */}
       <section id="features" className="py-24 lg:py-32 relative border-t border-border/30">
