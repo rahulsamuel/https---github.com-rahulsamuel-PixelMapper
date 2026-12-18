@@ -9,6 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import {
   Loader2, Users, Monitor, Search, RefreshCw,
   Shield, User, Package, Activity,
@@ -16,7 +17,7 @@ import {
   Mail, MailOpen, Trash, Receipt as ReceiptIcon, ChevronLeft, ChevronRight,
   Eye, Download, ShoppingCart,
 } from 'lucide-react';
-import { formatCents } from '@/lib/product-checkout';
+import { formatCents } from '@/lib/format-cents';
 import { formatReceiptDate, type Receipt, type ReceiptItem } from '@/lib/receipts';
 import { downloadReceiptPdf } from '@/lib/receipt-pdf';
 import { ReceiptDetailDialog } from '@/components/receipts/receipt-detail-dialog';
@@ -50,6 +51,9 @@ interface UserRow {
   full_name: string | null;
   company: string | null;
   is_admin: boolean | null;
+  subscription_tier: string | null;
+  tier_source: string | null;
+  subscription_status: string | null;
   created_at: string;
 }
 
@@ -179,7 +183,7 @@ function TrackingPageInner() {
     setFetchError(null);
     const [snapRes, userRes, prodRes, msgRes, recRes, activityRes] = await Promise.all([
       supabase.from('pixel_map_snapshots').select('id, user_id, session_id, screen_name, grid_width, grid_height, download_type, filename, ip_address, created_at').not('user_id', 'is', null).order('created_at', { ascending: false }).limit(500),
-      supabase.from('users').select('id, email, full_name, company, is_admin, created_at').order('created_at', { ascending: false }),
+      supabase.from('users').select('id, email, full_name, company, is_admin, subscription_tier, tier_source, subscription_status, created_at').order('created_at', { ascending: false }),
       supabase.from('led_products').select('*').order('created_at', { ascending: false }),
       supabase.from('contact_messages').select('*').order('created_at', { ascending: false }),
       supabase.from('receipts').select('id, user_id, receipt_number, status, customer_email, items, product_fee_cents, processing_fee_cents, total_cents, currency, paid_at, created_at').order('created_at', { ascending: false }),
@@ -219,6 +223,51 @@ function TrackingPageInner() {
     if (!user || !isAdmin) { router.replace('/'); return; }
     fetchData();
   }, [user, isAdmin, loading, router, fetchData]);
+
+  const [tierBusyUserId, setTierBusyUserId] = useState<string | null>(null);
+  const [tierError, setTierError] = useState<string | null>(null);
+
+  const setTier = async (target: UserRow, tier: string) => {
+    if (target.is_admin) return;
+    setTierBusyUserId(target.id);
+    setTierError(null);
+    const { error } = await supabase.rpc('set_user_tier', { p_user_id: target.id, p_tier: tier });
+    if (error) {
+      setTierError(error.message);
+    } else {
+      setUsers(prev => prev.map(u => u.id === target.id
+        ? {
+          ...u,
+          subscription_tier: tier,
+          tier_source: tier === 'none' ? 'none' : 'admin',
+          subscription_status: tier === 'none' ? null : u.subscription_status,
+        }
+        : u));
+    }
+    setTierBusyUserId(null);
+  };
+
+  const graceEndsFor = (u: UserRow): number | null => {
+    const created = new Date(u.created_at).getTime();
+    if (Number.isNaN(created)) return null;
+    return created + 7 * 24 * 60 * 60 * 1000;
+  };
+
+  const tierBadgeFor = (u: UserRow): { label: string; className: string } => {
+    if (u.is_admin) return { label: 'Full access', className: 'bg-primary text-primary-foreground' };
+    if (u.tier_source === 'admin' && (u.subscription_tier === 'basic' || u.subscription_tier === 'pro')) {
+      return { label: u.subscription_tier === 'pro' ? 'Pro (granted)' : 'Basic (granted)', className: 'bg-amber-100 text-amber-900' };
+    }
+    if (u.tier_source === 'stripe' && (u.subscription_status === 'active' || u.subscription_status === 'trialing')) {
+      return { label: u.subscription_tier === 'pro' ? 'Pro' : 'Basic', className: 'bg-emerald-100 text-emerald-800' };
+    }
+    const endsAt = graceEndsFor(u);
+    if (endsAt !== null && Date.now() < endsAt) {
+      const days = Math.max(1, Math.ceil((endsAt - Date.now()) / (24 * 60 * 60 * 1000)));
+      return { label: `Trial · ${days}d left`, className: 'bg-blue-100 text-blue-800' };
+    }
+    return { label: 'No access', className: 'bg-muted text-muted-foreground' };
+  };
 
   const userMap = new Map<string, UserRow>(users.map(u => [u.id, u]));
 
@@ -328,6 +377,11 @@ function TrackingPageInner() {
             Could not load some admin data: {fetchError}
           </div>
         )}
+        {tierError && (
+          <div className="rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+            Could not update the plan: {tierError}
+          </div>
+        )}
         {downloadError && (
           <div className="rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive">
             {downloadError}
@@ -369,6 +423,7 @@ function TrackingPageInner() {
                     <th className="text-left px-4 py-3 font-medium text-muted-foreground">Email</th>
                     <th className="text-left px-4 py-3 font-medium text-muted-foreground">Name</th>
                     <th className="text-left px-4 py-3 font-medium text-muted-foreground">Company</th>
+                    <th className="text-left px-4 py-3 font-medium text-muted-foreground">Plan</th>
                     <th className="text-left px-4 py-3 font-medium text-muted-foreground">Role</th>
                     <th className="text-left px-4 py-3 font-medium text-muted-foreground">Joined</th>
                     <th className="text-left px-4 py-3 font-medium text-muted-foreground">Downloads</th>
@@ -383,6 +438,30 @@ function TrackingPageInner() {
                       <td className="px-4 py-3 font-mono text-xs">{u.email}</td>
                       <td className="px-4 py-3">{u.full_name ?? <span className="text-muted-foreground">—</span>}</td>
                       <td className="px-4 py-3">{u.company ?? <span className="text-muted-foreground">—</span>}</td>
+                      <td className="px-4 py-3">
+                        {u.is_admin ? (
+                          <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${tierBadgeFor(u).className}`}>{tierBadgeFor(u).label}</span>
+                        ) : (
+                          <Select
+                            value={u.tier_source === 'admin' && (u.subscription_tier === 'basic' || u.subscription_tier === 'pro') ? `admin:${u.subscription_tier}` : 'none'}
+                            onValueChange={(v) => setTier(u, v === 'admin:basic' ? 'basic' : v === 'admin:pro' ? 'pro' : 'none')}
+                            disabled={tierBusyUserId === u.id}
+                          >
+                            <SelectTrigger className="h-8 w-40">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="none">
+                                <span className={tierBadgeFor(u).className === 'bg-muted text-muted-foreground' ? '' : 'text-muted-foreground'}>
+                                  {tierBadgeFor(u).label}
+                                </span>
+                              </SelectItem>
+                              <SelectItem value="admin:basic">Grant Basic</SelectItem>
+                              <SelectItem value="admin:pro">Grant Pro</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        )}
+                      </td>
                       <td className="px-4 py-3">
                         {u.is_admin ? (
                           <Badge variant="default" className="gap-1"><Shield className="h-3 w-3" />Admin</Badge>

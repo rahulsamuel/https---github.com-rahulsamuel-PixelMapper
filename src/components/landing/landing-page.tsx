@@ -123,8 +123,8 @@ const features = [
   },
   {
     icon: Receipt,
-    title: 'Receipts & PDF Downloads',
-    description: 'Every listing fee payment gets a receipt in your account. Download the same PDF that is emailed to you.',
+    title: 'Subscription Management',
+    description: 'Upgrade, downgrade, or cancel your plan from your account page at any time. No hidden fees.',
     color: 'text-yellow-400',
     bg: 'bg-yellow-500/10',
     tag: 'Account',
@@ -142,7 +142,7 @@ const stats = [
   { value: '50+',  label: 'LED Products' },
   { value: '∞',    label: 'Screen Configs' },
   { value: '4',    label: 'Pro Tools' },
-  { value: '$2.99', label: 'Fee per LED product added' },
+  { value: '7 days', label: 'Free trial for new accounts' },
 ];
 
 const howItWorks = [
@@ -237,7 +237,7 @@ export function LandingPage() {
           <div className="animate-fade-up">
             <span className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-primary/30 bg-primary/8 text-primary text-sm font-medium">
               <Sparkles className="w-3.5 h-3.5" />
-              Professional LED Wall Tool — Free Account
+              Professional LED Wall Tool
             </span>
           </div>
 
@@ -250,7 +250,7 @@ export function LandingPage() {
             </h1>
             <p className="text-lg sm:text-xl text-muted-foreground max-w-2xl mx-auto leading-relaxed">
               Design pixel maps, calculate power loads, configure data wiring, and generate
-              print-ready deliverables — all in your browser. Add your own LED products for a small listing fee.
+              print-ready deliverables — all in your browser. Add your own LED products to your private library.
             </p>
           </div>
 
@@ -279,7 +279,7 @@ export function LandingPage() {
               </Link>
             </div>
             <p className="text-sm text-muted-foreground">
-              A free account is required to use the tools. You&apos;ll be returned right here after signing in.
+              Every account starts with a 7-day free trial. You&apos;ll be returned right here after signing in.
             </p>
           </div>
 
@@ -558,12 +558,12 @@ export function LandingPage() {
                 <PackagePlus className="w-3.5 h-3.5" />
                 Your own LED products
               </div>
-              <h2 className="text-3xl sm:text-4xl font-bold tracking-tight">Add any LED product for a small listing fee</h2>
+              <h2 className="text-3xl sm:text-4xl font-bold tracking-tight">Add any LED product to your library</h2>
               <p className="text-muted-foreground leading-relaxed">
-                Working with a tile that is not in our library? Add it yourself. Once paid, it shows up in your own LED product dropdowns so you can use it in every tool.
+                Working with a tile that is not in our library? Add it yourself. It shows up in your own LED product dropdowns so you can use it in every tool.
               </p>
               <ol className="space-y-3">
-                {['Add your product with its specs', 'Pay the small listing fee at checkout', 'Use it in your pixel map, calculator, and power data'].map((t, i) => (
+                {['Add your product with its specs', 'Use it in your pixel map, calculator, and power data', 'Keep it private to your account'].map((t, i) => (
                   <li key={t} className="flex items-center gap-3 text-sm text-muted-foreground">
                     <span className="w-6 h-6 rounded-full bg-primary/10 text-primary text-xs font-semibold flex items-center justify-center shrink-0">{i + 1}</span>
                     {t}
@@ -578,12 +578,12 @@ export function LandingPage() {
             </div>
             <div className="rounded-2xl border border-border/60 bg-card/60 p-8 space-y-6">
               <div className="space-y-2">
-                <div className="text-xs text-muted-foreground font-medium uppercase tracking-wider">Listing fee</div>
-                <div className="text-4xl font-bold text-primary">$2.99 <span className="text-base font-medium text-muted-foreground">per product</span></div>
-                <p className="text-sm text-muted-foreground">Plus a card processing fee, about $3.40 in total for one product.</p>
+                <div className="text-xs text-muted-foreground font-medium uppercase tracking-wider">Your library</div>
+                <div className="text-4xl font-bold text-primary">Unlimited <span className="text-base font-medium text-muted-foreground">products</span></div>
+                <p className="text-sm text-muted-foreground">Included with every plan — no per-product fees.</p>
               </div>
               <ul className="space-y-3">
-                {['Charged per product you add', 'Only your products are listed for you', 'A receipt for every payment, downloadable as PDF'].map(t => (
+                {['Add as many tiles as you need', 'Only your products are listed for you', 'Available in every tool, instantly'].map(t => (
                   <li key={t} className="flex items-center gap-2 text-sm text-muted-foreground">
                     <CheckCircle2 className="w-4 h-4 text-primary shrink-0" />
                     {t}
@@ -591,6 +591,76 @@ export function LandingPage() {
                 ))}
               </ul>
             </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ═══════════════════ PRICING ═══════════════════ */}
+      <section id="pricing" className="py-24 lg:py-32 border-t border-border/30">
+        <div className="container px-4 md:px-8">
+          <div className="text-center mb-16 space-y-3">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-border text-xs text-muted-foreground font-medium">
+              Pricing
+            </div>
+            <h2 className="text-3xl sm:text-4xl font-bold tracking-tight">Simple monthly plans</h2>
+            <p className="text-muted-foreground max-w-xl mx-auto">
+              Every new account includes a 7-day free trial. Cancel anytime — your access lasts through the end of the billing period.
+            </p>
+          </div>
+          <div className="grid sm:grid-cols-2 gap-6 max-w-3xl mx-auto">
+            {[
+              {
+                name: 'Basic',
+                price: '$5.99',
+                blurb: 'Everything you need to plan a single LED wall.',
+                features: ['Pixel Map workspace', 'LED Calculator with curving', 'Rack Drawing', 'Signal Flow diagrams', 'Unlimited saved projects'],
+                highlight: false,
+              },
+              {
+                name: 'Pro',
+                price: '$9.99',
+                blurb: 'For teams running multiple productions.',
+                features: ['Everything in Basic', 'Collaborate with your team', 'Priority support', 'Early access to new tools'],
+                highlight: true,
+              },
+            ].map(plan => (
+              <div
+                key={plan.name}
+                className={cn(
+                  'relative rounded-2xl border p-8 space-y-6 transition-all duration-300',
+                  plan.highlight
+                    ? 'border-primary/50 bg-primary/5 shadow-xl shadow-primary/10'
+                    : 'border-border/60 bg-card/60'
+                )}
+              >
+                {plan.highlight && (
+                  <span className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full bg-primary px-3 py-0.5 text-xs font-semibold text-primary-foreground">
+                    Most popular
+                  </span>
+                )}
+                <div>
+                  <h3 className="text-lg font-semibold">{plan.name}</h3>
+                  <p className="mt-1 text-4xl font-bold tracking-tight">
+                    {plan.price}
+                    <span className="text-base font-medium text-muted-foreground">/month</span>
+                  </p>
+                  <p className="mt-2 text-sm text-muted-foreground">{plan.blurb}</p>
+                </div>
+                <ul className="space-y-2">
+                  {plan.features.map(f => (
+                    <li key={f} className="flex items-center gap-2 text-sm text-muted-foreground">
+                      <CheckCircle2 className="w-4 h-4 text-primary shrink-0" />
+                      {f}
+                    </li>
+                  ))}
+                </ul>
+                <Link href={user ? '/account' : '/login?next=%2Faccount'}>
+                  <Button className="w-full" variant={plan.highlight ? 'default' : 'outline'}>
+                    Choose {plan.name}
+                  </Button>
+                </Link>
+              </div>
+            ))}
           </div>
         </div>
       </section>
@@ -638,13 +708,13 @@ export function LandingPage() {
             <div className="relative z-10 space-y-6 max-w-2xl mx-auto">
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-primary/30 bg-primary/8 text-primary text-xs font-medium">
                 <Shield className="w-3.5 h-3.5" />
-                Free account required — sign up in seconds
+                7-day free trial on every new account
               </div>
               <h2 className="text-3xl sm:text-4xl font-bold tracking-tight">
                 Ready to map your LED wall?
               </h2>
               <p className="text-muted-foreground text-lg">
-                Create a free account or sign in to open the tools and start designing. Your projects save to your account automatically.
+                Create an account or sign in to open the tools and start designing. Your projects save to your account automatically.
               </p>
               <div className="flex flex-wrap gap-3 justify-center">
                 {!loading && user ? (
@@ -657,7 +727,7 @@ export function LandingPage() {
                 ) : (
                   <Link href="/login?next=%2Fapp">
                     <Button size="lg" className="h-12 px-10 text-base font-semibold gap-2 group glow-primary">
-                      Create Free Account / Sign In
+                      Start Now — Free for 7 Days
                       <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
                     </Button>
                   </Link>

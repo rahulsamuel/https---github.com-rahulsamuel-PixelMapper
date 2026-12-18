@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import React, { createContext, useContext, useState, ReactNode, useEffect } from "react";
 import { supabase } from "@/lib/supabase/client";
 import type { Session } from "@supabase/supabase-js";
+import { toSubscriptionInfo, type SubscriptionInfo } from "@/lib/subscription";
 
 interface User {
   id: string;
@@ -14,6 +15,7 @@ interface User {
 interface AuthContextType {
   user: User | null;
   isAdmin: boolean;
+  subscription: SubscriptionInfo | null;
   loading: boolean;
   signUp: (email: string, password: string, fullName?: string, company?: string) => Promise<{ error: string | null; needsVerification?: boolean }>;
   signIn: (email: string, password: string) => Promise<{ error: string | null; isAdmin?: boolean; needsVerification?: boolean; userId?: string | null }>;
@@ -45,8 +47,29 @@ function verifiedUser(session: Session | null): User | null {
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [user, setUser] = useState<User | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
+  const [subscription, setSubscription] = useState<SubscriptionInfo | null>(null);
   const [loading, setLoading] = useState(true);
   const router = useRouter();
+
+  const loadSubscription = async (userId: string, session: Session | null) => {
+    if (!verifiedUser(session)) {
+      setSubscription(null);
+      return;
+    }
+    try {
+      const { data, error } = await supabase
+        .from('users')
+        .select('subscription_tier, tier_source, subscription_status, current_period_end, created_at')
+        .eq('id', userId)
+        .maybeSingle();
+      if (error) throw error;
+      if (data) setSubscription(toSubscriptionInfo(data));
+      else setSubscription(null);
+    } catch (error) {
+      console.error('Error loading subscription:', error);
+      setSubscription(null);
+    }
+  };
 
   useEffect(() => {
     const initAuth = async () => {
@@ -56,6 +79,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         const verified = verifiedUser(session);
         setUser(verified);
         setIsAdmin(verified ? sessionIsAdmin(session) : false);
+        if (verified) await loadSubscription(verified.id, session);
       } catch (error) {
         console.error("Error initializing auth:", error);
       } finally {
@@ -71,6 +95,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         const verified = verifiedUser(session);
         setUser(verified);
         setIsAdmin(verified ? sessionIsAdmin(session) : false);
+        if (verified) await loadSubscription(verified.id, session);
+        else setSubscription(null);
       })();
     });
 
@@ -130,6 +156,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         const admin = sessionIsAdmin(data.session);
         setUser({ id: data.user.id, email: data.user.email! });
         setIsAdmin(admin);
+        await loadSubscription(data.user.id, data.session);
         return { error: null, isAdmin: admin, userId: data.user.id };
       }
       return { error: null, isAdmin: false, userId: null };
@@ -169,11 +196,12 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     await supabase.auth.signOut();
     setUser(null);
     setIsAdmin(false);
+    setSubscription(null);
     router.push('/');
   };
 
   return (
-    <AuthContext.Provider value={{ user, isAdmin, loading, signUp, signIn, requestPasswordReset, updatePassword, signOut }}>
+    <AuthContext.Provider value={{ user, isAdmin, subscription, loading, signUp, signIn, requestPasswordReset, updatePassword, signOut }}>
       {children}
     </AuthContext.Provider>
   );

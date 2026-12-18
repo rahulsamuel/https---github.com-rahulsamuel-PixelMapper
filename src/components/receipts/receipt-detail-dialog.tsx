@@ -10,7 +10,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Separator } from '@/components/ui/separator';
-import { formatCents, PRODUCT_FEE_CENTS } from '@/lib/product-checkout';
+import { formatCents } from '@/lib/format-cents';
 import { formatReceiptDate, type Receipt } from '@/lib/receipts';
 import { BUSINESS_ADDRESS, BUSINESS_NAME } from '@/lib/receipt-pdf';
 
@@ -48,7 +48,7 @@ export function ReceiptDetailDialog({ receipt, downloading, onOpenChange, onDown
                 {receipt.items.map((item, i) => (
                   <div key={`${item.manufacturer}-${item.product_name}-${i}`} className="flex items-start justify-between gap-4">
                     <span className="min-w-0 break-words">{item.manufacturer} {item.product_name}</span>
-                    <span className="tabular-nums shrink-0">{formatCents(PRODUCT_FEE_CENTS)}</span>
+                    <span className="tabular-nums shrink-0">{formatCents(receipt.product_fee_cents)}</span>
                   </div>
                 ))}
                 <div className="flex items-center justify-between text-muted-foreground">

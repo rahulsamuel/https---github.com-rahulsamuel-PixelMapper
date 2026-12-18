@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { useAuth } from '@/contexts/auth-context';
 import { fetchReceipts, formatReceiptDate, type Receipt } from '@/lib/receipts';
 import { downloadReceiptPdf } from '@/lib/receipt-pdf';
-import { formatCents } from '@/lib/product-checkout';
+import { formatCents } from '@/lib/format-cents';
 import { ReceiptDetailDialog } from '@/components/receipts/receipt-detail-dialog';
 import { cn } from '@/lib/utils';
 

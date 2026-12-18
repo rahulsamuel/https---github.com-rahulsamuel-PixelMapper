@@ -48,7 +48,6 @@ export type FormState = {
   errors?: z.ZodIssue[];
   success: boolean;
   duplicates?: LedProduct[];
-  checkoutRows?: Record<string, unknown>[];
 };
 
 export async function addProductAction(prevState: FormState, formData: FormData): Promise<FormState> {
@@ -139,14 +138,6 @@ export async function addProductAction(prevState: FormState, formData: FormData)
       created_by: sessionUser.id,
       visibility: sessionUser.isAdmin ? 'shared' : 'private',
     };
-
-    if (!sessionUser.isAdmin) {
-      return {
-        success: false,
-        checkoutRows: [row],
-        message: 'Payment is required to save this product.',
-      };
-    }
 
     const { error } = await getSupabaseUserClient(accessToken).from('led_products').insert(row);
     if (error) {

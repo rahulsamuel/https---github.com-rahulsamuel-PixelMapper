@@ -1,10 +1,6 @@
 {
   "projectId": "65094513",
   "functions": {
-    "create-product-checkout": {
-      "hasChanged": false,
-      "hash": "31757263a1deca2af7534fd021b4b063fae7103787371b1159bf1f35cf3a0db1"
-    },
     "parse-led-spec": {
       "hasChanged": false,
       "hash": "7e4e9b17899e525f673015ffda30fe2c552236d2c04ceb08d1a10051d2348fdc53cf94ce25ad65e4242a48cb96ae57b68cb0c4e3b8a10e1b4429c6269bd8fcc5"
@@ -19,11 +15,19 @@
     },
     "stripe-webhook": {
       "hasChanged": false,
-      "hash": "fc3a8f0056a2494a91bf366dcc05baa95a1ba0ded05a8ef3d74571c8c38bfb83"
+      "hash": "0ddeb5bd03e8e9aa068ad996a44ee359c8a682bf7eb7e909b1313dbe15c439ed"
     },
     "verify-turnstile": {
       "hasChanged": false,
       "hash": "584688b8a0ca6cb9bd2255a607b8531bebfbcab5e019a93245811499b9684bce"
+    },
+    "cancel-subscription": {
+      "hasChanged": false,
+      "hash": "30857687b2240974f7c710b1a72e8082783038c0630e3c2503884a048ea324d2"
+    },
+    "create-subscription-checkout": {
+      "hasChanged": false,
+      "hash": "7f91c9965e7028274bfe97bb0794ae2e4fe0cfc14dba5668716c68507394810b"
     }
   }
 }

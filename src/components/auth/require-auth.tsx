@@ -4,6 +4,7 @@ import { useEffect, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { Loader2 } from 'lucide-react';
 import { useAuth } from '@/contexts/auth-context';
+import { SubscribeGate } from '@/components/auth/subscribe-gate';
 
 export function RequireAuth({ children, adminOnly = false }: { children: ReactNode; adminOnly?: boolean }) {
   const { user, isAdmin, loading } = useAuth();
@@ -28,5 +29,7 @@ export function RequireAuth({ children, adminOnly = false }: { children: ReactNo
     );
   }
 
-  return <>{children}</>;
+  if (adminOnly) return <>{children}</>;
+
+  return <SubscribeGate>{children}</SubscribeGate>;
 }

@@ -200,6 +200,45 @@ Deno.serve(async (req: Request) => {
       return new Response("Invalid signature", { status: 400, headers: corsHeaders });
     }
 
+    if (
+      event.type === "customer.subscription.created" ||
+      event.type === "customer.subscription.updated" ||
+      event.type === "customer.subscription.deleted"
+    ) {
+      const subscription = event.data.object as Stripe.Subscription;
+      const supabaseUserId = subscription.metadata?.supabase_user_id;
+      if (supabaseUserId) {
+        const tier = subscription.metadata?.tier === "pro"
+          ? "pro"
+          : subscription.metadata?.tier === "basic" ? "basic" : "basic";
+        const active = subscription.status === "active" || subscription.status === "trialing";
+
+        const update: Record<string, unknown> = {
+          subscription_status: subscription.status,
+          current_period_end: new Date(subscription.current_period_end * 1000).toISOString(),
+          stripe_subscription_id: active || subscription.status === "canceled"
+            ? subscription.id
+            : null,
+        };
+        if (active) {
+          update.subscription_tier = tier;
+          update.tier_source = "stripe";
+          update.tier_updated_at = new Date().toISOString();
+        } else if (subscription.status === "canceled" || subscription.status === "unpaid") {
+          // Subscription ended: drop the Stripe tier but keep any admin-granted tier.
+          await admin.from("users")
+            .update({ subscription_tier: "none", tier_source: "none", tier_updated_at: new Date().toISOString() })
+            .eq("id", supabaseUserId)
+            .eq("tier_source", "stripe");
+        }
+        await admin.from("users").update(update).eq("id", supabaseUserId);
+      }
+      return new Response(JSON.stringify({ received: true }), {
+        status: 200,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
     if (event.type === "checkout.session.expired") {
       const session = event.data.object as Stripe.Checkout.Session;
       const receiptId = session.metadata?.receipt_id;
