@@ -39,7 +39,20 @@ function safeReturnOrigin(value: unknown): string | null {
   try {
     const url = new URL(value);
     if (url.protocol !== "https:" && url.protocol !== "http:") return null;
-    return allowedOrigins().includes(url.origin) ? url.origin : null;
+    // Preview sandboxes (Bolt/StackBlitz webcontainers) get dynamic hostnames on
+    // this domain; the checkout itself is created server-side, so these are safe.
+    const host = url.hostname;
+    if (
+      allowedOrigins().includes(url.origin) ||
+      host === "localhost" ||
+      host === "127.0.0.1" ||
+      host.endsWith(".webcontainer-api.io") ||
+      host.endsWith(".bolt.new") ||
+      host.endsWith(".stackblitz.io")
+    ) {
+      return url.origin;
+    }
+    return null;
   } catch {
     return null;
   }

@@ -7,7 +7,7 @@
     },
     "create-subscription-checkout": {
       "hasChanged": false,
-      "hash": "a4c6c48f68e1566a380764a42e64d7743aacceb004a17f93821d8cd01fc92669"
+      "hash": "5d06911b6e42dbb0b988219b89cfad8fd3ec66bc793b71ff9bca414b726f360d"
     },
     "parse-led-spec": {
       "hasChanged": false,
@@ -28,6 +28,10 @@
     "verify-turnstile": {
       "hasChanged": false,
       "hash": "584688b8a0ca6cb9bd2255a607b8531bebfbcab5e019a93245811499b9684bce"
+    },
+    "list-subscription-invoices": {
+      "hasChanged": false,
+      "hash": "05751807a9887160b8f0a7779627b3cb28d173be743e67091823858d82a323fd"
     }
   }
 }

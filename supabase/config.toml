@@ -13,6 +13,9 @@ verify_jwt = false
 [functions.cancel-subscription]
 verify_jwt = false
 
+[functions.list-subscription-invoices]
+verify_jwt = false
+
 [functions.stripe-webhook]
 verify_jwt = false
 

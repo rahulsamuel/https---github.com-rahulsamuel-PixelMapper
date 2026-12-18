@@ -4,6 +4,7 @@ import { Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { RequireAuth } from '@/components/auth/require-auth';
 import { SubscriptionManager } from '@/components/settings/subscription-manager';
+import { BillingHistory } from '@/components/settings/billing-history';
 
 function SubscriptionSuccessBanner() {
   const params = useSearchParams();
@@ -36,8 +37,9 @@ export default function AccountPage() {
       <div className="mx-auto max-w-4xl px-4 py-10">
         <h1 className="text-2xl font-bold tracking-tight">Account</h1>
         <p className="mt-1 text-muted-foreground">Manage your subscription.</p>
-        <div className="mt-8">
+        <div className="mt-8 space-y-6">
           <SubscriptionManager />
+          <BillingHistory />
         </div>
       </div>
     </RequireAuth>

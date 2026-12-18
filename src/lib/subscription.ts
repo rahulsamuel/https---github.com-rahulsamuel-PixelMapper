@@ -134,3 +134,27 @@ export async function cancelSubscription(accessToken: string): Promise<void> {
     throw new Error(json?.error || `Could not cancel the subscription (${res.status}).`);
   }
 }
+
+export interface InvoiceLine {
+  id: string;
+  number: string | null;
+  description: string;
+  amountCents: number;
+  currency: string;
+  status: string;
+  paidAt: string | null;
+  hostedInvoiceUrl: string | null;
+  pdfUrl: string | null;
+}
+
+export async function fetchSubscriptionInvoices(accessToken: string): Promise<InvoiceLine[]> {
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
+  const res = await fetch(`${supabaseUrl}/functions/v1/list-subscription-invoices`, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+  const json = await res.json().catch(() => null);
+  if (!res.ok) {
+    throw new Error(json?.error || `Could not load billing history (${res.status}).`);
+  }
+  return Array.isArray(json?.invoices) ? (json.invoices as InvoiceLine[]) : [];
+}
