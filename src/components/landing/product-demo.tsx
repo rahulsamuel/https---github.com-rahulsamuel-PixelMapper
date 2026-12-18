@@ -28,7 +28,7 @@ const demoTabs: DemoTab[] = [
   {
     label: 'Pixel Map',
     description: 'Build the wall tile by tile, then switch between LED Grid, Wiring Diagram, Raster Map, Equipment, and Deliverables.',
-    image: '/assets/images/pixel-maps/Screenshot_2026-08-14_182542.png',
+    image: '/assets/images/pixel-maps/Screenshot_2026-12-18_013118.png',
     alt: 'MapMyLED Pixel Map workspace showing a tile grid and layout controls',
     fullCapture: true,
     href: '/app',
