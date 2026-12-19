@@ -118,12 +118,12 @@ export async function getSharedProjects(
     .from("project_collaborators")
     .select(`
       project_id,
-      pixel_map_projects!inner (
+      pixel_map_projects (
         id,
         project_name,
         updated_at,
         user_id,
-        users!inner (email)
+        users (email)
       )
     `)
     .eq("user_id", userId);
@@ -139,7 +139,7 @@ export async function getSharedProjects(
       return {
         id: p.id,
         projectName: p.project_name,
-        ownerEmail: p.users.email,
+        ownerEmail: p.users?.email ?? "Unknown owner",
         updatedAt: p.updated_at,
         isOwner: false,
       };
@@ -153,7 +153,7 @@ export async function getOwnedProjects(
 ): Promise<{ data: SharedProject[]; error: string | null }> {
   const { data, error } = await supabase
     .from("pixel_map_projects")
-    .select("id, project_name, updated_at, users!inner (email)")
+    .select("id, project_name, updated_at, users (email)")
     .eq("user_id", userId)
     .order("updated_at", { ascending: false });
 
@@ -166,7 +166,7 @@ export async function getOwnedProjects(
     data: (data as any[]).map((p) => ({
       id: p.id,
       projectName: p.project_name,
-      ownerEmail: p.users.email,
+      ownerEmail: p.users?.email ?? "",
       updatedAt: p.updated_at,
       isOwner: true,
     })),

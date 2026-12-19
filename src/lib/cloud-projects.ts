@@ -43,6 +43,10 @@ export function getCachedCloudProjectSummaries(userId: string): CloudProjectSumm
   return summaryCache?.userId === userId ? summaryCache.items : null;
 }
 
+export function invalidateCloudProjectSummaries(): void {
+  summaryCache = null;
+}
+
 export async function saveCloudProject(
   userId: string,
   projectName: string,
@@ -62,6 +66,7 @@ export async function saveCloudProject(
     console.error('src/lib/cloud-projects.ts:', error.message);
     return { success: false, projectId: null, error: 'Something went wrong. Please try again.' };
   }
+  invalidateCloudProjectSummaries();
   return { success: true, projectId: data.id, error: null };
 }
 
@@ -166,6 +171,7 @@ export async function updateCloudProject(
       updatedAt: updatedAt,
     });
   }
+  invalidateCloudProjectSummaries();
   return { success: true, error: null };
 }
 
@@ -289,6 +295,7 @@ export async function deleteCloudProject(
     return { success: false, error: 'Something went wrong. Please try again.' };
   }
   projectCache.delete(projectId);
+  invalidateCloudProjectSummaries();
   return { success: true, error: null };
 }
 

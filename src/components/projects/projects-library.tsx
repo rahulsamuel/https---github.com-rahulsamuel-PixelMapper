@@ -47,23 +47,31 @@ export function ProjectsLibrary() {
 
   useEffect(() => {
     if (!userId) return;
+    let stale = false;
     const cached = getCachedCloudProjectSummaries(userId);
     if (cached) {
       setProjects(cached);
+      setListError(null);
       setIsLoading(false);
-      return;
+    } else {
+      setIsLoading(true);
     }
-    let stale = false;
-    setIsLoading(true);
-    getUserCloudProjectSummaries(userId).then(({ data, error }) => {
-      if (stale) return;
-      setProjects(data);
-      setPage(1);
-      setListError(error);
-      setIsLoading(false);
-    });
+
+    const refreshProjects = () => {
+      getUserCloudProjectSummaries(userId).then(({ data, error }) => {
+        if (stale) return;
+        setProjects(data);
+        setPage(1);
+        setListError(error);
+        setIsLoading(false);
+      });
+    };
+
+    refreshProjects();
+    window.addEventListener("focus", refreshProjects);
     return () => {
       stale = true;
+      window.removeEventListener("focus", refreshProjects);
     };
   }, [userId]);
 
