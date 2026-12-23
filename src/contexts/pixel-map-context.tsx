@@ -33,6 +33,7 @@ import type {
   FreehandPath,
 } from "./pixel-map-types";
 import { freehandDefaultColor } from "./pixel-map-types";
+import { createScreenSvg, createOverlaySvg, wrapSvg } from "@/lib/pixel-map-svg";
 
 import { computeGridLayout, hitTestTile } from "@/components/pixel-map/canvas-grid-renderer";
 import { formatFractionalInch, trackEvent, repositionDefaultLogo, createNewScreen } from "./pixel-map-helpers";
@@ -2305,6 +2306,31 @@ const handleRightHalfTileChange = (add: boolean) => {
     return masterCanvas;
   }, [drawTextOverlaysOnCtx, products, getLogoImage, logoLoadVersion]);
 
+  const downloadSvgFile = useCallback((svg: string, filename: string, trackType: string) => {
+    const blob = new Blob([svg], { type: 'image/svg+xml' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.download = filename;
+    link.href = url;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    trackEvent('download', { type: trackType, filename });
+    showFeedbackPrompt('grid_png');
+  }, []);
+
+  const handleDownloadPngSvg = useCallback(() => {
+    if (!activeBounds) {
+      return;
+    }
+    try {
+      const svg = createScreenSvg(currentScreen, activeBounds, includeTextOverlaysInDownload);
+      const safeName = (currentScreen.name || 'screen').replace(/[^a-zA-Z0-9_-]/g, '_');
+      downloadSvgFile(wrapSvg(svg.width, svg.height, svg.markup), `PIXEL_MAP_${safeName}_${svg.width}x${svg.height}.svg`, 'grid-svg');
+    } catch (err) {
+      console.error('Could not generate SVG.', err);
+    }
+  }, [activeBounds, currentScreen, includeTextOverlaysInDownload, downloadSvgFile]);
+
   const handleDownloadPng = useCallback((filename?: string) => {
     if (!activeBounds) {
       return;
@@ -2878,35 +2904,6 @@ const handleRightHalfTileChange = (add: boolean) => {
     fullCtx.fillRect(0, 0, fullCanvas.width, fullCanvas.height);
     fullCtx.drawImage(masterContentCanvas, 0, 0);
 
-    // Slice break indicators: dashed borders matching the preview, colored by resolution type.
-    const rootStyle = getComputedStyle(document.documentElement);
-    const chartHsl = (name: string, fallback: string) => {
-      const value = rootStyle.getPropertyValue(name).trim();
-      return value ? `hsl(${value})` : fallback;
-    };
-    const borderColor = (() => {
-      switch (resolutionType) {
-        case 'hd':       return chartHsl('--chart-1', 'hsl(210 100% 48%)');
-        case '4k-uhd':   return chartHsl('--chart-2', 'hsl(160 60% 45%)');
-        case '4k-dci':   return chartHsl('--chart-4', 'hsl(280 60% 58%)');
-        case 'custom':   return chartHsl('--chart-3', 'hsl(30 80% 55%)');
-        default:         return chartHsl('--primary', 'hsl(210 100% 45%)');
-      }
-    })();
-    const strokeWidth = Math.max(4, Math.round(Math.min(totalWidth, totalHeight) / 480));
-    fullCtx.strokeStyle = borderColor;
-    fullCtx.lineWidth = strokeWidth;
-    fullCtx.setLineDash([16, 12]);
-    for (const slice of slices) {
-      fullCtx.strokeRect(
-        slice.x + strokeWidth / 2,
-        slice.y + strokeWidth / 2,
-        slice.width - strokeWidth,
-        slice.height - strokeWidth,
-      );
-    }
-    fullCtx.setLineDash([]);
-
     try {
       const dataUrl = fullCanvas.toDataURL('image/png');
       const filename = `raster-map-full_${totalWidth}x${totalHeight}.png`;
@@ -2925,6 +2922,40 @@ const handleRightHalfTileChange = (add: boolean) => {
       });
     }
   }, [rasterOutputConfig, createFullRasterCanvas, preloadRasterLogos, subscriptionStatus, toast, rasterBgColor]);
+
+  const downloadFullRasterSvg = useCallback(() => {
+    if (subscriptionStatus !== 'pro') {
+      toast({
+        title: "Pro Feature",
+        description: "Please subscribe to download the full raster.",
+        variant: "destructive",
+      });
+      return;
+    }
+    if (!rasterOutputConfig) {
+      console.error("No raster map configuration available to download.");
+      return;
+    }
+
+    try {
+      const { totalWidth, totalHeight, screenArrangement } = rasterOutputConfig;
+      const content: string[] = [`<rect width="${totalWidth}" height="${totalHeight}" fill="${rasterBgColor}"/>`];
+      const drawnOverlays = new Set<string>();
+      for (const arrangement of screenArrangement) {
+        const screen = screens.find(s => s.id === arrangement.screenId);
+        if (!screen) continue;
+        const svg = createScreenSvg(screen, arrangement.activeBounds, false, screen.showLogoOverlayInRaster ?? true);
+        content.push(`<g transform="translate(${arrangement.x} ${arrangement.y})">${svg.markup}</g>`);
+        if ((screen.showTextOverlaysInRaster ?? true) && screen.textOverlays?.length && !drawnOverlays.has(screen.id)) {
+          drawnOverlays.add(screen.id);
+          content.push(`<g transform="translate(${arrangement.x} ${arrangement.y})">${createOverlaySvg(screen, arrangement.activeBounds)}</g>`);
+        }
+      }
+      downloadSvgFile(wrapSvg(totalWidth, totalHeight, content.join('')), `raster-map-full_${totalWidth}x${totalHeight}.svg`, 'raster-full-svg');
+    } catch (err) {
+      console.error('Could not generate full raster SVG.', err);
+    }
+  }, [rasterOutputConfig, screens, subscriptionStatus, toast, rasterBgColor, downloadSvgFile]);
 
   const downloadSingleSlice = useCallback(async (sliceKey: string) => {
     if (!rasterOutputConfig) return;
@@ -4223,6 +4254,7 @@ const handleRightHalfTileChange = (add: boolean) => {
     borderColor: currentScreen.borderColor,
     setBorderColor,
     handleDownloadPng,
+    handleDownloadPngSvg,
     isPngDownloading,
     wallLayoutLegend,
     setWallLayoutLegend,
@@ -4236,6 +4268,7 @@ const handleRightHalfTileChange = (add: boolean) => {
     downloadRasterSlices,
     downloadSingleSlice,
     downloadFullRaster,
+    downloadFullRasterSvg,
     activeTool: currentScreen.activeTool,
     setActiveTool,
     showLabels: currentScreen.showLabels,

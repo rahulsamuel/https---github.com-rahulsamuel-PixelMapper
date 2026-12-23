@@ -489,6 +489,7 @@ export interface PixelMapState extends Omit<Screen, 'id' | 'name' | 'zoomLevels'
   setBorderWidth: Dispatch<SetStateAction<number>>;
   setBorderColor: Dispatch<SetStateAction<string>>;
   handleDownloadPng: (filename?: string) => void;
+  handleDownloadPngSvg: () => void;
   isPngDownloading: boolean;
   includeTextOverlaysInDownload: boolean;
   setIncludeTextOverlaysInDownload: Dispatch<SetStateAction<boolean>>;
@@ -501,6 +502,7 @@ export interface PixelMapState extends Omit<Screen, 'id' | 'name' | 'zoomLevels'
   generateRasterMap: (filename: string, outputWidth?: number, outputHeight?: number) => void;
   downloadRasterSlices: () => void;
   downloadFullRaster: () => Promise<void>;
+  downloadFullRasterSvg: () => void;
   downloadSingleSlice: (sliceKey: string) => void;
   setActiveTool: Dispatch<SetStateAction<ActiveTool>>;
   setShowLabels: Dispatch<SetStateAction<boolean>>;

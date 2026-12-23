@@ -45,6 +45,7 @@ export function RasterMapPreview() {
     screens,
     downloadRasterSlices,
     downloadFullRaster,
+    downloadFullRasterSvg,
     updateScreenById,
     currentScreen,
     addTextOverlay,
@@ -292,7 +293,11 @@ export function RasterMapPreview() {
           </Button>
         </div>
       )}
-      <div className="flex justify-end px-1">
+      <div className="flex justify-end gap-2 px-1">
+        <Button size="sm" variant="outline" className="gap-1.5 h-7 text-xs" onClick={downloadFullRasterSvg}>
+          <Download className="h-3.5 w-3.5" />
+          Full Raster SVG
+        </Button>
         <Button size="sm" variant="outline" className="gap-1.5 h-7 text-xs" onClick={downloadFullRaster}>
           <Download className="h-3.5 w-3.5" />
           Download Full Raster ({totalWidth}x{totalHeight})

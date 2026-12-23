@@ -14,6 +14,7 @@ import { useMemo } from "react";
 export function DownloadsControls() {
     const {
         handleDownloadPng,
+        handleDownloadPngSvg,
     isPngDownloading,
     handleDownloadWiringDiagram,
     handleDownloadCompositeWiringDiagram,
@@ -160,6 +161,11 @@ export function DownloadsControls() {
                         {isPngDownloading ? "Generating PNG..." : "Download Grid as PNG"}
                     </Button>
                 )}
+
+                <Button size="sm" onClick={handleDownloadPngSvg} variant="outline" className="w-full justify-start">
+                    <Download className="mr-2" />
+                    Download Grid as SVG (vector)
+                </Button>
                 
                 {wiringDownloadDisabled ? (
                      <Tooltip>
