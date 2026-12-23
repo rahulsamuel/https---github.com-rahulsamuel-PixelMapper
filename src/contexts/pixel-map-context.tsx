@@ -1971,9 +1971,58 @@ const handleRightHalfTileChange = (add: boolean) => {
                 // for the section path the caller passes the global column too.
                 if (screen.onOffMode) bgColor = '#FFFFFF';
                 else if (tile.color) bgColor = tile.color;
-                masterCtx.fillStyle = bgColor;
-                masterCtx.fillRect(drawX, drawY, colPixelWidth, rowPixelHeight);
-                if (checkerPattern) {
+                const numModulesX = Math.max(1, Math.floor(colPixelWidth / screen.dimensions.moduleWidth));
+                const numModulesY = Math.max(1, Math.floor(rowPixelHeight / screen.dimensions.moduleHeight));
+                const moduleWidth = colPixelWidth / numModulesX;
+                const moduleHeight = rowPixelHeight / numModulesY;
+
+                if (screen.randomizeModuleColors) {
+                    for (let moduleY = 0; moduleY < numModulesY; moduleY++) {
+                        for (let moduleX = 0; moduleX < numModulesX; moduleX++) {
+                            const moduleIndex = moduleY * numModulesX + moduleX;
+                            const moduleColor = screen.moduleColors[index]?.[moduleIndex] ?? bgColor;
+                            masterCtx.fillStyle = screen.alternatingPixels ? bgColor : moduleColor;
+                            masterCtx.fillRect(
+                                drawX + moduleX * moduleWidth,
+                                drawY + moduleY * moduleHeight,
+                                moduleWidth,
+                                moduleHeight,
+                            );
+                            if (screen.showModules) {
+                                masterCtx.strokeStyle = screen.moduleBorderColor;
+                                masterCtx.lineWidth = 1;
+                                masterCtx.strokeRect(
+                                    drawX + moduleX * moduleWidth,
+                                    drawY + moduleY * moduleHeight,
+                                    moduleWidth,
+                                    moduleHeight,
+                                );
+                            }
+                        }
+                    }
+                } else {
+                    masterCtx.fillStyle = bgColor;
+                    masterCtx.fillRect(drawX, drawY, colPixelWidth, rowPixelHeight);
+                    if (checkerPattern) {
+                        masterCtx.fillStyle = checkerPattern;
+                        masterCtx.fillRect(drawX, drawY, colPixelWidth, rowPixelHeight);
+                    }
+                    if (screen.showModules) {
+                        masterCtx.strokeStyle = screen.moduleBorderColor;
+                        masterCtx.lineWidth = 1;
+                        for (let moduleY = 0; moduleY < numModulesY; moduleY++) {
+                            for (let moduleX = 0; moduleX < numModulesX; moduleX++) {
+                                masterCtx.strokeRect(
+                                    drawX + moduleX * moduleWidth,
+                                    drawY + moduleY * moduleHeight,
+                                    moduleWidth,
+                                    moduleHeight,
+                                );
+                            }
+                        }
+                    }
+                }
+                if (screen.alternatingPixels && screen.randomizeModuleColors && checkerPattern) {
                     masterCtx.fillStyle = checkerPattern;
                     masterCtx.fillRect(drawX, drawY, colPixelWidth, rowPixelHeight);
                 }
