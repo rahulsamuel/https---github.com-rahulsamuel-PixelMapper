@@ -252,9 +252,9 @@ function build(){
   box(pw*.6,ph*.6,d*.1,shell,px,py,-d*.55);
   box(pw*.3,ph*.05,d*.15,metal,px,py+ph*.18,-d*.65);
  }
- const mount=$('m').value, bars=Math.ceil(C/(ang?1:2)), t=Math.max(.015,Math.min(w,h)*.04);
+ const mount=$('m').value, bars=C, t=Math.max(.015,Math.min(w,h)*.04);
  for(let n=0;n<bars;n++){
-  const bw=ang?1:2, a=X[n*bw], b=X[Math.min(C,n*bw+bw)], span=b-a, cx=(a+b)/2;
+  const bw=1, a=X[n*bw], b=X[Math.min(C,n*bw+bw)], span=b-a, cx=(a+b)/2;
   if(mount==='flown'){
    box(span*.96,t*2,d*.8,black,cx,H/2+t,0);
    pick(cx,H/2+t*2,H/2+t*2+Math.max(1.45,h*1.5));
@@ -263,7 +263,7 @@ function build(){
  if(mount==='flown'){
   truss(-W/2-.3,W/2+.3,H/2+t*2+Math.max(1.45,h*1.5));
  }
- if(mount==='absen'||mount==='roe')ground(mount==='roe',X,Y,d,ang?1:2);
+ if(mount==='absen'||mount==='roe')ground(mount==='roe',X,Y,d,1);
  if(ang)bend(X,w,step);
  scene.add(wall);
  const bb=new THREE.Box3().setFromObject(wall);bb.getCenter(mid);

@@ -36,8 +36,9 @@ interface Product {
 
 function buildScreenData(screen: Screen, products: Product[]): PreVisualScreenData {
   const product = products.find(p => p.id === screen.selectedProductId) ?? null;
-  const tileWidthMm = product?.tileWidthMm ?? screen.customTileWidthMm ?? 0;
-  const tileHeightMm = product?.tileHeightMm ?? screen.customTileHeightMm ?? 0;
+  const firstSection = screen.sections[0];
+  const tileWidthMm = product?.tileWidthMm ?? firstSection?.tileWidthMm ?? screen.customTileWidthMm ?? 0;
+  const tileHeightMm = product?.tileHeightMm ?? firstSection?.tileHeightMm ?? screen.customTileHeightMm ?? 0;
   const tileDepthMm = product?.tileDepthMm ?? 80;
 
   return {
@@ -156,6 +157,12 @@ export function PreVisualBuilder() {
       d: selectedScreen.tileDepthMm > 0 ? selectedScreen.tileDepthMm : undefined,
       c: selectedScreen.screenWidthTiles > 0 ? selectedScreen.screenWidthTiles : undefined,
       r: selectedScreen.screenHeightTiles > 0 ? selectedScreen.screenHeightTiles : undefined,
+      half: selectedScreen.pixelMap?.rightHalfTile || selectedScreen.pixelMap?.leftHalfTile
+        ? "w"
+        : selectedScreen.pixelMap?.topHalfTile || selectedScreen.pixelMap?.bottomHalfTile
+          ? "h"
+          : "h",
+      hn: selectedScreen.pixelMap?.rightHalfTile || selectedScreen.pixelMap?.leftHalfTile || selectedScreen.pixelMap?.topHalfTile || selectedScreen.pixelMap?.bottomHalfTile ? 1 : 0,
     }));
   }, [selectedScreen?.id]);
 
@@ -191,7 +198,15 @@ export function PreVisualBuilder() {
     }
     if (data && data.settings && typeof data.settings === "object") {
       hasSavedPreVisualRef.current = true;
-      const loaded = { settings: data.settings as PreVisualSettings, screens: data.screens as PreVisualScreenData[] };
+      const sourceScreens = projectScreens ?? activeProject?.projectData.screens ?? [];
+      const sourceById = new Map(sourceScreens.map((screen) => [screen.id, screen]));
+      const savedScreens = Array.isArray(data.screens) ? data.screens as PreVisualScreenData[] : [];
+      const loadedScreens = savedScreens.map((screen) => ({
+        ...screen,
+        pixelMap: sourceById.get(screen.id) ?? screen.pixelMap ?? null,
+      }));
+      const loaded = { settings: data.settings as PreVisualSettings, screens: loadedScreens };
+      projectScreenSourceRef.current = sourceScreens;
       setSettings(loaded.settings);
       setScreens(loaded.screens);
       setSavedSnapshot(JSON.stringify(loaded));
