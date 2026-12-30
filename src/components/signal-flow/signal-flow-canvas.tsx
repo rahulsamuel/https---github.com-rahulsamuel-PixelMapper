@@ -31,6 +31,7 @@ import {
   type CableRouteInput,
   type RouteEndpoint,
   type RoutePoint,
+  type RoutedCable,
 } from "@/lib/signal-flow-routing";
 import { useAuth } from "@/contexts/auth-context";
 import {
@@ -76,6 +77,52 @@ function createDeviceFromPreset(preset: DevicePreset, x: number, y: number): Sig
     color: preset.color,
     ports: preset.ports.map((p) => ({ ...p, id: uid() })),
   };
+}
+
+const DEVICE_PLACEMENT_GAP = 24;
+
+function deviceBounds(devices: SignalFlowDevice[], excludeId?: string) {
+  return devices
+    .filter((d) => d.id !== excludeId)
+    .map((d) => ({ x: d.x, y: d.y, width: d.width, height: d.height }));
+}
+
+// Nudge a device to the nearest gap so equipment never sits on top of other equipment.
+function freeSpotDevice(
+  movedId: string,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  devices: SignalFlowDevice[]
+) {
+  const others = deviceBounds(devices, movedId);
+  const overlaps = (bx: number, by: number) =>
+    others.some(
+      (o) =>
+        bx < o.x + o.width + DEVICE_PLACEMENT_GAP &&
+        bx + width + DEVICE_PLACEMENT_GAP > o.x &&
+        by < o.y + o.height + DEVICE_PLACEMENT_GAP &&
+        by + height + DEVICE_PLACEMENT_GAP > o.y
+    );
+  if (!overlaps(x, y)) return { x, y };
+  for (let step = 1; step <= 40; step++) {
+    const offset = step * 16;
+    const candidates: { x: number; y: number }[] = [
+      { x: x + offset, y },
+      { x: x - offset, y },
+      { x, y: y + offset },
+      { x, y: y - offset },
+      { x: x + offset, y: y + offset },
+      { x: x - offset, y: y - offset },
+      { x: x + offset, y: y - offset },
+      { x: x - offset, y: y + offset },
+    ];
+    for (const c of candidates) {
+      if (c.x >= 0 && c.y >= 0 && !overlaps(c.x, c.y)) return c;
+    }
+  }
+  return { x, y };
 }
 
 const PORT_RADIUS = 5;
@@ -207,6 +254,7 @@ export function SignalFlowCanvas({ data, onChange, exportRef, projectPicker, loa
   const [selectedDeviceId, setSelectedDeviceId] = useState<string | null>(null);
   const [draggingDevice, setDraggingDevice] = useState<string | null>(null);
   const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
+  const dragStartRef = useRef<{ x: number; y: number } | null>(null);
   const [connectingFrom, setConnectingFrom] = useState<{
     deviceId: string;
     portId: string;
@@ -352,37 +400,50 @@ export function SignalFlowCanvas({ data, onChange, exportRef, projectPicker, loa
       const visibleCenterY = scrollTop + rect.height / 2;
       const x = visibleCenterX - preset.width / 2;
       const y = visibleCenterY - preset.height / 2;
-      const newDevice = createDeviceFromPreset(preset, Math.max(0, x), Math.max(0, y));
+      const spot = freeSpotDevice("new", Math.max(0, x), Math.max(0, y), preset.width, preset.height, data.devices);
+      const newDevice = createDeviceFromPreset(preset, spot.x, spot.y);
       update((prev) => ({ ...prev, devices: [...prev.devices, newDevice] }));
       setSelectedDeviceId(newDevice.id);
       setSelectedConnectionId(null);
     },
-    [update]
+    [update, data.devices]
   );
 
-  // Handle device dragging
+  // Handle device dragging (devices keep a clear gap; selection clears after a real move)
   useEffect(() => {
     if (!draggingDevice) return;
+    const origin = dragStartRef.current;
+    let moved = false;
     const handleMove = (e: globalThis.MouseEvent) => {
       if (!canvasRef.current) return;
       const rect = canvasRef.current.getBoundingClientRect();
-      const x = e.clientX - rect.left - dragOffset.x;
-      const y = e.clientY - rect.top - dragOffset.y;
+      const device = data.devices.find((d) => d.id === draggingDevice);
+      if (!device) return;
+      const rawX = Math.max(0, e.clientX - rect.left - dragOffset.x);
+      const rawY = Math.max(0, e.clientY - rect.top - dragOffset.y);
+      const spot = freeSpotDevice(draggingDevice, rawX, rawY, device.width, device.height, data.devices);
+      if (origin && (spot.x !== origin.x || spot.y !== origin.y)) moved = true;
       update((prev) => ({
         ...prev,
-        devices: prev.devices.map((d) =>
-          d.id === draggingDevice ? { ...d, x: Math.max(0, x), y: Math.max(0, y) } : d
-        ),
+        devices: prev.devices.map((d) => (d.id === draggingDevice ? { ...d, x: spot.x, y: spot.y } : d)),
       }));
     };
-    const handleUp = () => setDraggingDevice(null);
+    const handleUp = () => {
+      setDraggingDevice(null);
+      dragStartRef.current = null;
+      if (moved) {
+        setSelectedDeviceId(null);
+        setSelectedConnectionId(null);
+        setSelectedBendIndex(null);
+      }
+    };
     window.addEventListener("mousemove", handleMove);
     window.addEventListener("mouseup", handleUp);
     return () => {
       window.removeEventListener("mousemove", handleMove);
       window.removeEventListener("mouseup", handleUp);
     };
-  }, [draggingDevice, dragOffset, update]);
+  }, [draggingDevice, dragOffset, data.devices, update]);
 
   // Drag a bend point to reshape the cable route
   useEffect(() => {
@@ -453,6 +514,7 @@ export function SignalFlowCanvas({ data, onChange, exportRef, projectPicker, loa
       x: e.clientX - rect.left - device.x,
       y: e.clientY - rect.top - device.y,
     });
+    dragStartRef.current = { x: device.x, y: device.y };
     setDraggingDevice(device.id);
   };
 
@@ -969,6 +1031,16 @@ export function SignalFlowCanvas({ data, onChange, exportRef, projectPicker, loa
         ))}
       </div>
 
+      {/* Overview map (ported from A/V Designer) */}
+      <OverviewMap
+        devices={data.devices}
+        connections={data.connections}
+        cableRoutes={cableRoutes}
+        getColor={getCableColor}
+        zoom={zoom}
+        canvasRef={canvasRef}
+      />
+
       {/* Zoom controls */}
       <div className="absolute bottom-4 right-4 z-30 flex flex-col gap-1 bg-sidebar border rounded-lg shadow-lg p-1">
         <button
@@ -1313,6 +1385,103 @@ export function SignalFlowCanvas({ data, onChange, exportRef, projectPicker, loa
         />
       )}
     </div>
+  );
+}
+
+// ─── Overview Map (ported from A/V Designer) ────────────────────────────────
+
+function OverviewMap({
+  devices,
+  connections,
+  cableRoutes,
+  getColor,
+  zoom,
+  canvasRef,
+}: {
+  devices: SignalFlowDevice[];
+  connections: SignalFlowConnection[];
+  cableRoutes: Map<string, RoutedCable>;
+  getColor: (id: string) => string;
+  zoom: number;
+  canvasRef: React.RefObject<HTMLDivElement | null>;
+}) {
+  const MAP_W = 132;
+  const MAP_H = 96;
+
+  if (devices.length === 0 || !canvasRef.current) return null;
+  const rect = canvasRef.current.getBoundingClientRect();
+  const view = {
+    x: canvasRef.current.scrollLeft,
+    y: canvasRef.current.scrollTop,
+    w: rect.width,
+    h: rect.height,
+  };
+
+  const x0 = Math.min(...devices.map((d) => d.x));
+  const y0 = Math.min(...devices.map((d) => d.y));
+  const x1 = Math.max(...devices.map((d) => d.x + d.width));
+  const y1 = Math.max(...devices.map((d) => d.y + d.height));
+  const fullyVisible =
+    view.x <= x0 && view.y <= y0 && view.x + view.w >= x1 && view.y + view.h >= y1;
+  if (fullyVisible) return null;
+
+  const pad = 40;
+  const l = Math.min(x0, view.x) - pad;
+  const t = Math.min(y0, view.y) - pad;
+  const w = Math.max(x1, view.x + view.w) + pad - l;
+  const h = Math.max(y1, view.y + view.h) + pad - t;
+
+  const steer = (e: React.PointerEvent<SVGSVGElement>) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const m = e.currentTarget.getBoundingClientRect();
+    const k = Math.min(m.width / w, m.height / h);
+    const cx = l + w / 2 + (e.clientX - m.left - m.width / 2) / k;
+    const cy = t + h / 2 + (e.clientY - m.top - m.height / 2) / k;
+    canvas.scrollTo({
+      left: cx - rect.width / 2,
+      top: cy - rect.height / 2,
+      behavior: "smooth",
+    });
+  };
+
+  return (
+    <svg
+      aria-label="Overview map"
+      className="absolute right-2 bottom-16 border rounded-md cursor-pointer bg-sidebar z-20"
+      style={{ width: MAP_W, height: MAP_H, touchAction: "none" }}
+      viewBox={`${l} ${t} ${w} ${h}`}
+      preserveAspectRatio="xMidYMid meet"
+      onPointerDown={steer}
+    >
+      {connections.map((conn) => {
+        const route = cableRoutes.get(conn.id);
+        if (!route?.points) return null;
+        return (
+          <polyline
+            key={conn.id}
+            points={route.points.map((p) => `${p.x},${p.y}`).join(" ")}
+            fill="none"
+            stroke={getColor(conn.cableType)}
+            strokeWidth={1}
+            vectorEffect="non-scaling-stroke"
+          />
+        );
+      })}
+      {devices.map((d) => (
+        <rect key={d.id} x={d.x} y={d.y} width={d.width} height={d.height} fill="#777" />
+      ))}
+      <rect
+        x={view.x}
+        y={view.y}
+        width={view.w}
+        height={view.h}
+        fill="rgba(255,255,255,0.13)"
+        stroke="#fff"
+        strokeWidth={1.5}
+        vectorEffect="non-scaling-stroke"
+      />
+    </svg>
   );
 }
 
