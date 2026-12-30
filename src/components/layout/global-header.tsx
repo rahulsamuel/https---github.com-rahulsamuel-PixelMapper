@@ -49,6 +49,7 @@ const navItems: { href: string; label: string; tab: TabKey }[] = [
   { href: '/hardware-list', label: 'Hardware List', tab: 'hardware-list' },
   { href: '/rack-drawing', label: 'Rack Drawing', tab: 'rack-drawing' },
   { href: '/signal-flow',   label: 'Signal Flow', tab: 'signal-flow' },
+  { href: '/av-designer',   label: 'A/V Designer', tab: 'av-designer' },
   { href: '/pre-visual',   label: 'Pre-Visual', tab: 'pre-visual' },
 ];
 
