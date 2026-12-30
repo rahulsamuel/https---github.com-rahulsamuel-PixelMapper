@@ -55,15 +55,21 @@ async function readDataUrl(path: string): Promise<string | null> {
   }
 }
 
-// The dev/preview server wraps served files with its own injector markup, so the
-// fetched text can contain more than one HTML document. Keep only the real
-// viewer document — identified by its hook line — so the export stays standalone.
+// The dev/preview server injects its own scripts into served files, and those
+// scripts contain unescaped script tags that corrupt the file when it is saved
+// and opened standalone. The injected block lives inside the viewer's own head,
+// so there is no clean document boundary to split on. Instead, anchor on the
+// viewer's unique hook line (the last verbatim copy is the real viewer's) and
+// rebuild a clean document from the real markup between it and the file end.
 function extractViewerDocument(source: string): string {
   const hook = "window.__mml3d={tex,cv,build,look};";
-  const trimmed = source.trim();
-  if (/^<!doctype html>/i.test(trimmed) && trimmed.includes(hook)) return trimmed;
-  const documents = source.match(/<!doctype html>[\s\S]*?<\/html>/gi) ?? [];
-  return documents.find((doc) => doc.includes(hook)) ?? documents[documents.length - 1] ?? source;
+  const hookIndex = source.lastIndexOf(hook);
+  if (hookIndex === -1) return source;
+  const metaIndex = source.lastIndexOf('<meta charset="utf-8">', hookIndex);
+  if (metaIndex === -1) return source;
+  const htmlEnd = source.toLowerCase().lastIndexOf("</html>");
+  const body = htmlEnd === -1 ? source.slice(metaIndex) : source.slice(metaIndex, htmlEnd + "</html>".length);
+  return '<!doctype html><html lang="en"><head>' + body;
 }
 
 async function inlineViewerLibraries(source: string): Promise<string> {
