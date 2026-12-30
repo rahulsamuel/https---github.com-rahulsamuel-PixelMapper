@@ -11,7 +11,8 @@ import { DEFAULT_SETTINGS } from "./types";
 import { supabase } from "@/lib/supabase/client";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Button } from "@/components/ui/button";
-import { PanelLeftClose, PanelLeftOpen, Download } from "lucide-react";
+import { PanelLeftClose, PanelLeftOpen, Download, FileCode2, Loader2 } from "lucide-react";
+import { exportWall3dHtml } from "./export-3d-html";
 import { cn } from "@/lib/utils";
 import { showFeedbackPrompt } from "@/components/feedback/feedback-prompt";
 import { SavedProjectPicker } from "@/components/calculator/saved-project-picker";
@@ -85,6 +86,7 @@ export function PreVisualBuilder() {
   const { isSaving: saving, trackSave } = useSaveActivity();
   const [saveError, setSaveError] = useState<string | null>(null);
   const [mismatchOpen, setMismatchOpen] = useState(false);
+  const [exportingHtml, setExportingHtml] = useState(false);
   const requestedProjectRef = useRef<string | null>(null);
   const projectScreenSourceRef = useRef<Screen[]>([]);
   const hasSavedPreVisualRef = useRef(false);
@@ -177,6 +179,19 @@ export function PreVisualBuilder() {
       a.click();
       showFeedbackPrompt('grid_png');
     } catch { /* ignore */ }
+  };
+
+  const handleExportHtml = async () => {
+    if (exportingHtml) return;
+    setExportingHtml(true);
+    try {
+      await exportWall3dHtml(selectedScreen?.pixelMap ?? null, wallSettings, `pre-visual-3d-${selectedScreen?.name ?? "screen"}`);
+      showFeedbackPrompt("grid_png");
+    } catch {
+      setNotice("Could not create the 3D HTML download. Please try again.");
+    } finally {
+      setExportingHtml(false);
+    }
   };
 
   const handleResetView = () => {
@@ -342,6 +357,12 @@ export function PreVisualBuilder() {
               onClick={() => setShowWall3d(o => !o)}
             >
               3D Wall
+            </Button>
+            <Button variant="outline" size="sm" onClick={handleExportHtml} disabled={!showWall3d || !selectedScreen || exportingHtml}>
+              {exportingHtml
+                ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                : <FileCode2 className="mr-1.5 h-3.5 w-3.5" />}
+              Export 3D HTML
             </Button>
             <Button variant="outline" size="sm" onClick={handleExport} disabled={showWall3d}>
               <Download className="mr-1.5 h-3.5 w-3.5" />
