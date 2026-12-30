@@ -362,7 +362,7 @@ export function PreVisualBuilder() {
 
         <div
           className="flex-1 overflow-auto flex items-center justify-center"
-          style={{ backgroundColor: settings.backgroundColor }}
+          style={{ backgroundColor: showWall3d ? "#080b10" : settings.backgroundColor }}
           ref={exportRef}
         >
           {loading ? (
