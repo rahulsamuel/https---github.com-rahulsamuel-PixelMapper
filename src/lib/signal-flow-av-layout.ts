@@ -10,6 +10,8 @@ import {
 } from "@/lib/av-designer/engine";
 import type { SignalFlowConnection, SignalFlowData, SignalFlowDevice } from "@/lib/signal-flow-types";
 
+export const SIGNAL_FLOW_PORT_Y_OFFSET = 8;
+
 export interface SignalFlowAvRoute {
   path: Pt[];
   d: string;
@@ -102,7 +104,9 @@ export function buildSignalFlowAvLayout(
     cableToConnection.set(id, connection);
   });
 
-  const paths = layout(cables, devices, state);
+  const paths = layout(cables, devices, state).map((path) =>
+    path.map((point) => ({ ...point, y: point.y + SIGNAL_FLOW_PORT_Y_OFFSET }))
+  );
   const labels = placeLabels(paths, cables, devices);
   const routes = new Map<string, SignalFlowAvRoute>();
   cables.forEach((cable, index) => {

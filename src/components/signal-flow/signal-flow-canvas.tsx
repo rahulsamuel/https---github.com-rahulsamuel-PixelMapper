@@ -20,7 +20,11 @@ import {
   type PortDirection,
   type SignalFlowPort,
 } from "@/lib/signal-flow-types";
-import { buildSignalFlowAvLayout, type SignalFlowAvRoute } from "@/lib/signal-flow-av-layout";
+import {
+  buildSignalFlowAvLayout,
+  SIGNAL_FLOW_PORT_Y_OFFSET,
+  type SignalFlowAvRoute,
+} from "@/lib/signal-flow-av-layout";
 import type { LayoutState } from "@/lib/av-designer/engine";
 import { useAuth } from "@/contexts/auth-context";
 import {
@@ -141,12 +145,12 @@ function getAllPortPositions(device: SignalFlowDevice) {
     inputs: inputs.map((p, i) => ({
       port: p,
       x: device.x,
-      y: device.y + 40 + i * PORT_SPACING_Y,
+      y: device.y + 40 + SIGNAL_FLOW_PORT_Y_OFFSET + i * PORT_SPACING_Y,
     })),
     outputs: outputs.map((p, i) => ({
       port: p,
       x: device.x + SIGNAL_FLOW_DEVICE_WIDTH,
-      y: device.y + 40 + i * PORT_SPACING_Y,
+      y: device.y + 40 + SIGNAL_FLOW_PORT_Y_OFFSET + i * PORT_SPACING_Y,
     })),
   };
 }
@@ -728,7 +732,6 @@ export function SignalFlowCanvas({ data, onChange, exportRef, projectPicker, loa
                   ) : (
                     <span className="min-w-0 flex-1 text-white text-xs font-semibold truncate" title={device.name}>{device.name}</span>
                   )}
-                  <span className="max-w-[52px] truncate text-[9px] text-white/50 uppercase tracking-wider flex-shrink-0" title={device.type}>{device.type}</span>
                 </div>
 
                 <div className="relative" style={{ height: visualHeight - 34 }}>
