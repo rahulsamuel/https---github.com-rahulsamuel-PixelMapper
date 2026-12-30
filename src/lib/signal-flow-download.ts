@@ -96,7 +96,17 @@ function getExportBounds(source: HTMLElement): ExportBounds {
   source.querySelectorAll<SVGGraphicsElement>("svg path, svg circle, svg rect, svg text, svg line, svg polyline, svg polygon, svg ellipse").forEach((element) => {
     try {
       const box = element.getBBox();
-      addBounds(box.x, box.y, box.width, box.height);
+      // getBBox is in local coordinates: include any translate offset on ancestor groups.
+      let offsetX = 0;
+      let offsetY = 0;
+      for (let parent = element.parentElement; parent; parent = parent.parentElement) {
+        const match = parent.getAttribute?.("transform")?.match(/translate\(\s*([-\d.]+)[\s,]+([-\d.]+)\s*\)/);
+        if (match) {
+          offsetX += Number(match[1]);
+          offsetY += Number(match[2]);
+        }
+      }
+      addBounds(box.x + offsetX, box.y + offsetY, box.width, box.height);
     } catch {
       // Some SVG elements do not expose a box until they are rendered.
     }

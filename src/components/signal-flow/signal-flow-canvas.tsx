@@ -37,6 +37,7 @@ import {
   X,
   ZoomIn,
   ZoomOut,
+  Maximize,
 } from "lucide-react";
 
 interface SignalFlowCanvasProps {
@@ -117,12 +118,14 @@ function freeSpotDevice(
       { x: x - offset, y: y + offset },
     ];
     for (const c of candidates) {
-      if (c.x >= 0 && c.y >= 0 && !overlaps(c.x, c.y)) return c;
+      if (!overlaps(c.x, c.y)) return c;
     }
   }
   return { x, y };
 }
 
+// Rendered world starts this far in so devices can sit at negative coordinates
+const SIGNAL_FLOW_WORLD_PAD = 2000;
 const SIGNAL_FLOW_DEVICE_WIDTH = 140;
 const PORT_RADIUS = 5;
 const PORT_SPACING_Y = 20;
@@ -233,10 +236,51 @@ export function SignalFlowCanvas({ data, onChange, exportRef, projectPicker, loa
   const zoomOut = () => setCanvasZoom(Math.max(zoom - 0.1, 0.3));
   const zoomReset = () => setCanvasZoom(1);
 
+  const resetView = () => {
+    const canvas = canvasRef.current;
+    setZoom(1);
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    let cx = 0;
+    let cy = 0;
+    if (data.devices.length > 0) {
+      const x0 = Math.min(...data.devices.map((d) => d.x));
+      const y0 = Math.min(...data.devices.map((d) => d.y));
+      const x1 = Math.max(...data.devices.map((d) => d.x + SIGNAL_FLOW_DEVICE_WIDTH));
+      const y1 = Math.max(...data.devices.map((d) => d.y + visualDeviceHeight(d)));
+      cx = (x0 + x1) / 2;
+      cy = (y0 + y1) / 2;
+    }
+    requestAnimationFrame(() => {
+      canvas.scrollLeft = cx + SIGNAL_FLOW_WORLD_PAD - rect.width / 2;
+      canvas.scrollTop = cy + SIGNAL_FLOW_WORLD_PAD - rect.height / 2;
+    });
+  };
+
   const avLayout = useMemo(
     () => buildSignalFlowAvLayout(data, avLayoutState.current),
     [data.devices, data.connections, data.cableTypes]
   );
+
+  const [scrollPos, setScrollPos] = useState({ x: 0, y: 0 });
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const onScroll = () => setScrollPos({ x: canvas.scrollLeft, y: canvas.scrollTop });
+    canvas.addEventListener("scroll", onScroll, { passive: true });
+    return () => canvas.removeEventListener("scroll", onScroll);
+  }, []);
+
+  // Jump past the world padding once devices exist so saved layouts appear in view
+  const deviceCount = data.devices.length;
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas || deviceCount === 0) return;
+    if (canvas.scrollLeft === 0 && canvas.scrollTop === 0) {
+      canvas.scrollLeft = SIGNAL_FLOW_WORLD_PAD;
+      canvas.scrollTop = SIGNAL_FLOW_WORLD_PAD;
+    }
+  }, [deviceCount]);
 
   // Load signal flow devices from database
   useEffect(() => {
@@ -339,13 +383,13 @@ export function SignalFlowCanvas({ data, onChange, exportRef, projectPicker, loa
       const rect = canvasRef.current.getBoundingClientRect();
       const scrollLeft = canvasRef.current.scrollLeft;
       const scrollTop = canvasRef.current.scrollTop;
-      const visibleCenterX = (scrollLeft + rect.width / 2) / zoom;
-      const visibleCenterY = (scrollTop + rect.height / 2) / zoom;
+      const visibleCenterX = (scrollLeft + rect.width / 2) / zoom - SIGNAL_FLOW_WORLD_PAD;
+      const visibleCenterY = (scrollTop + rect.height / 2) / zoom - SIGNAL_FLOW_WORLD_PAD;
       const visualWidth = SIGNAL_FLOW_DEVICE_WIDTH;
       const visualHeight = Math.max(preset.height, minimumDeviceHeight(preset));
       const x = visibleCenterX - visualWidth / 2;
       const y = visibleCenterY - visualHeight / 2;
-      const spot = freeSpotDevice("new", Math.max(0, x), Math.max(0, y), visualWidth, visualHeight, data.devices);
+      const spot = freeSpotDevice("new", x, y, visualWidth, visualHeight, data.devices);
       const newDevice = createDeviceFromPreset(preset, spot.x, spot.y);
       update((prev) => ({ ...prev, devices: [...prev.devices, newDevice] }));
       setSelectedDeviceId(newDevice.id);
@@ -364,8 +408,8 @@ export function SignalFlowCanvas({ data, onChange, exportRef, projectPicker, loa
       const rect = canvasRef.current.getBoundingClientRect();
       const device = data.devices.find((d) => d.id === draggingDevice);
       if (!device) return;
-      const rawX = Math.max(0, (e.clientX - rect.left + canvasRef.current.scrollLeft) / zoom - dragOffset.x);
-      const rawY = Math.max(0, (e.clientY - rect.top + canvasRef.current.scrollTop) / zoom - dragOffset.y);
+      const rawX = (e.clientX - rect.left + canvasRef.current.scrollLeft) / zoom - dragOffset.x - SIGNAL_FLOW_WORLD_PAD;
+      const rawY = (e.clientY - rect.top + canvasRef.current.scrollTop) / zoom - dragOffset.y - SIGNAL_FLOW_WORLD_PAD;
       const spot = freeSpotDevice(draggingDevice, rawX, rawY, SIGNAL_FLOW_DEVICE_WIDTH, visualDeviceHeight(device), data.devices);
       if (origin && (spot.x !== origin.x || spot.y !== origin.y)) moved = true;
       update((prev) => ({
@@ -414,13 +458,16 @@ export function SignalFlowCanvas({ data, onChange, exportRef, projectPicker, loa
     const handleMove = (e: globalThis.MouseEvent) => {
       if (!canvasRef.current) return;
       const rect = canvasRef.current.getBoundingClientRect();
-      setMousePos({ x: e.clientX - rect.left, y: e.clientY - rect.top });
+      setMousePos({
+        x: (e.clientX - rect.left + canvasRef.current.scrollLeft) / zoom - SIGNAL_FLOW_WORLD_PAD,
+        y: (e.clientY - rect.top + canvasRef.current.scrollTop) / zoom - SIGNAL_FLOW_WORLD_PAD,
+      });
     };
     window.addEventListener("mousemove", handleMove);
     return () => {
       window.removeEventListener("mousemove", handleMove);
     };
-  }, [connectingFrom]);
+  }, [connectingFrom, zoom]);
 
   const handleCanvasMouseDown = (e: MouseEvent) => {
     if (connectingFrom || e.button !== 0 || !canvasRef.current) return;
@@ -450,8 +497,8 @@ export function SignalFlowCanvas({ data, onChange, exportRef, projectPicker, loa
     if (!canvasRef.current) return;
     const rect = canvasRef.current.getBoundingClientRect();
     setDragOffset({
-      x: (e.clientX - rect.left + canvasRef.current.scrollLeft) / zoom - device.x,
-      y: (e.clientY - rect.top + canvasRef.current.scrollTop) / zoom - device.y,
+      x: (e.clientX - rect.left + canvasRef.current.scrollLeft) / zoom - SIGNAL_FLOW_WORLD_PAD - device.x,
+      y: (e.clientY - rect.top + canvasRef.current.scrollTop) / zoom - SIGNAL_FLOW_WORLD_PAD - device.y,
     });
     dragStartRef.current = { x: device.x, y: device.y };
     setDraggingDevice(device.id);
@@ -702,10 +749,16 @@ export function SignalFlowCanvas({ data, onChange, exportRef, projectPicker, loa
         <div
           ref={exportRef}
           className="relative"
-          style={{ minWidth: 2000, minHeight: 1400, transform: `scale(${zoom})`, transformOrigin: "0 0" }}
+          style={{
+            minWidth: 2000 + SIGNAL_FLOW_WORLD_PAD,
+            minHeight: 1400 + SIGNAL_FLOW_WORLD_PAD,
+            transform: `scale(${zoom})`,
+            transformOrigin: "0 0",
+          }}
         >
           {/* SVG layer for connections */}
           <svg className="absolute inset-0 w-full h-full pointer-events-none" style={{ overflow: "visible" }}>
+            <g transform={`translate(${SIGNAL_FLOW_WORLD_PAD} ${SIGNAL_FLOW_WORLD_PAD})`}>
             {data.connections.map((conn) => {
               const avRoute = avLayout.routes.get(conn.id);
               if (!avRoute) return null;
@@ -739,6 +792,7 @@ export function SignalFlowCanvas({ data, onChange, exportRef, projectPicker, loa
                 opacity={0.7}
               />
             )}
+            </g>
           </svg>
 
           {/* Device blocks */}
@@ -755,8 +809,8 @@ export function SignalFlowCanvas({ data, onChange, exportRef, projectPicker, loa
                   isSelected ? "border-primary shadow-primary/20 ring-2 ring-primary/30" : "border-white/10"
                 )}
                 style={{
-                  left: device.x,
-                  top: device.y,
+                  left: device.x + SIGNAL_FLOW_WORLD_PAD,
+                  top: device.y + SIGNAL_FLOW_WORLD_PAD,
                   width: SIGNAL_FLOW_DEVICE_WIDTH,
                   height: visualHeight,
                   backgroundColor: device.color,
@@ -838,6 +892,7 @@ export function SignalFlowCanvas({ data, onChange, exportRef, projectPicker, loa
             className="pointer-events-none absolute inset-0 z-20 h-full w-full"
             style={{ overflow: "visible" }}
           >
+            <g transform={`translate(${SIGNAL_FLOW_WORLD_PAD} ${SIGNAL_FLOW_WORLD_PAD})`}>
             {data.connections.map((conn) => {
               const avRoute = avLayout.routes.get(conn.id);
               if (!avRoute?.label) return null;
@@ -870,18 +925,8 @@ export function SignalFlowCanvas({ data, onChange, exportRef, projectPicker, loa
                 </g>
               );
             })}
+            </g>
           </svg>
-
-          {/* Empty state */}
-          {data.devices.length === 0 && (
-            <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-              <div className="text-center space-y-2">
-                <p className="text-muted-foreground text-sm">
-                  Select a device from the left panel to start building your signal flow.
-                </p>
-              </div>
-            </div>
-          )}
         </div>
       </div>
 
@@ -892,10 +937,28 @@ export function SignalFlowCanvas({ data, onChange, exportRef, projectPicker, loa
         routes={avLayout.routes}
         getColor={getCableColor}
         canvasRef={canvasRef}
+        zoom={zoom}
+        scroll={scrollPos}
       />
+
+      {/* Empty state overlay */}
+      {data.devices.length === 0 && !loading && (
+        <div className="absolute inset-0 left-60 flex items-center justify-center pointer-events-none z-10">
+          <p className="text-muted-foreground text-sm">
+            Select a device from the left panel to start building your signal flow.
+          </p>
+        </div>
+      )}
 
       {/* Zoom controls */}
       <div className="absolute top-4 left-[15.5rem] z-30 flex flex-col gap-1 bg-sidebar border rounded-lg shadow-lg p-1">
+        <button
+          className="w-8 h-8 flex items-center justify-center rounded hover:bg-muted transition-colors"
+          onClick={resetView}
+          title="Reset view (center devices, zoom 100%)"
+        >
+          <Maximize className="w-4 h-4" />
+        </button>
         <button
           className="w-8 h-8 flex items-center justify-center rounded hover:bg-muted transition-colors"
           onClick={zoomIn}
@@ -1217,12 +1280,16 @@ function OverviewMap({
   routes,
   getColor,
   canvasRef,
+  zoom,
+  scroll,
 }: {
   devices: SignalFlowDevice[];
   connections: SignalFlowConnection[];
   routes: Map<string, SignalFlowAvRoute>;
   getColor: (id: string) => string;
   canvasRef: React.RefObject<HTMLDivElement | null>;
+  zoom: number;
+  scroll: { x: number; y: number };
 }) {
   const MAP_W = 132;
   const MAP_H = 96;
@@ -1230,20 +1297,16 @@ function OverviewMap({
   if (devices.length === 0 || !canvasRef.current) return null;
   const rect = canvasRef.current.getBoundingClientRect();
   const view = {
-    x: canvasRef.current.scrollLeft,
-    y: canvasRef.current.scrollTop,
-    w: rect.width,
-    h: rect.height,
+    x: scroll.x / zoom - SIGNAL_FLOW_WORLD_PAD,
+    y: scroll.y / zoom - SIGNAL_FLOW_WORLD_PAD,
+    w: rect.width / zoom,
+    h: rect.height / zoom,
   };
 
   const x0 = Math.min(...devices.map((d) => d.x));
   const y0 = Math.min(...devices.map((d) => d.y));
   const x1 = Math.max(...devices.map((d) => d.x + SIGNAL_FLOW_DEVICE_WIDTH));
   const y1 = Math.max(...devices.map((d) => d.y + visualDeviceHeight(d)));
-  const fullyVisible =
-    view.x <= x0 && view.y <= y0 && view.x + view.w >= x1 && view.y + view.h >= y1;
-  if (fullyVisible) return null;
-
   const pad = 40;
   const l = Math.min(x0, view.x) - pad;
   const t = Math.min(y0, view.y) - pad;
@@ -1258,8 +1321,8 @@ function OverviewMap({
     const cx = l + w / 2 + (e.clientX - m.left - m.width / 2) / k;
     const cy = t + h / 2 + (e.clientY - m.top - m.height / 2) / k;
     canvas.scrollTo({
-      left: cx - rect.width / 2,
-      top: cy - rect.height / 2,
+      left: (cx + SIGNAL_FLOW_WORLD_PAD) * zoom - rect.width / 2,
+      top: (cy + SIGNAL_FLOW_WORLD_PAD) * zoom - rect.height / 2,
       behavior: "smooth",
     });
   };
