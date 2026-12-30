@@ -246,7 +246,7 @@ export function AvDesignerCanvas({ data, onChange, loading, projectPicker, messa
     if (!frameRef.current) {
       frameRef.current = requestAnimationFrame(() => {
         frameRef.current = 0;
-        redraw();
+        draw();
       });
     }
   };
@@ -268,9 +268,10 @@ export function AvDesignerCanvas({ data, onChange, loading, projectPicker, messa
         selRef.current = { dev: movedDevice };
       }
       onChange({ ...data, devs: nextDevs });
+      select(null);
     }
     dragRef.current = null;
-  }, [data, onChange]);
+  }, [data, onChange, select]);
 
   const onPointerUp = () => {
     commitDrag();
@@ -445,7 +446,7 @@ export function AvDesignerCanvas({ data, onChange, loading, projectPicker, messa
         <svg
           ref={svgRef}
           className="block w-full h-full"
-          style={{ touchAction: "none" }}
+          style={{ touchAction: "none", userSelect: "none" }}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
