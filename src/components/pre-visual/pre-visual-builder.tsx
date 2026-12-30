@@ -20,6 +20,7 @@ import { loadPreVisualSave, savePreVisualSave } from "@/lib/project-tab-saves";
 import { checkSaveTarget } from "@/lib/project-selection-guard";
 import { ProjectMismatchDialog } from "@/components/projects/project-mismatch-dialog";
 import { useSaveActivity } from "@/contexts/save-activity-context";
+import type { Screen } from "@/contexts/pixel-map-types";
 
 interface Product {
   id: string;
@@ -31,36 +32,6 @@ interface Product {
   tileHeightMm: number | null;
   tileDepthMm: number | null;
   productImageUrl: string | null;
-}
-
-interface Screen {
-  id: string;
-  name: string;
-  dimensions: {
-    tileWidth: number;
-    tileHeight: number;
-    screenWidth: number;
-    screenHeight: number;
-    moduleWidth: number;
-    moduleHeight: number;
-  };
-  tiles: { id: number; deleted: boolean; color?: string }[];
-  sections: {
-    id: string;
-    productId: string;
-    columnCount: number;
-    tileWidthPx: number;
-    tileHeightPx: number;
-    tileWidthMm: number;
-    tileHeightMm: number;
-  }[];
-  tileColor: string;
-  tileColorTwo: string;
-  borderColor: string;
-  borderWidth: number;
-  selectedProductId: string | null;
-  customTileWidthMm: number;
-  customTileHeightMm: number;
 }
 
 function buildScreenData(screen: Screen, products: Product[]): PreVisualScreenData {
@@ -96,6 +67,7 @@ function buildScreenData(screen: Screen, products: Product[]): PreVisualScreenDa
       tileWidthMm: s.tileWidthMm,
       tileHeightMm: s.tileHeightMm,
     })),
+    pixelMap: screen,
   };
 }
 
@@ -371,7 +343,10 @@ export function PreVisualBuilder() {
           {loading ? (
             <div className="text-muted-foreground text-sm">Loading project data...</div>
           ) : selectedScreen && showWall3d ? (
-            <PreVisualTab {...wallSettings} />
+            <PreVisualTab
+              {...wallSettings}
+              screen={selectedScreen.pixelMap ?? null}
+            />
           ) : selectedScreen ? (
             <ScreenPreview screen={selectedScreen} settings={settings} />
           ) : (

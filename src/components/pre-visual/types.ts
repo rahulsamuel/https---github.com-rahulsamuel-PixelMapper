@@ -1,3 +1,5 @@
+import type { Screen } from "@/contexts/pixel-map-types";
+
 export type ViewMode = "front" | "back" | "side" | "top" | "isometric" | "isometric-left" | "isometric-right";
 
 export type RenderMode = "2d" | "3d";
@@ -29,6 +31,9 @@ export interface PreVisualScreenData {
     tileWidthMm: number;
     tileHeightMm: number;
   }[];
+  // Full Pixel Map snapshot so the 3D wall can mirror the map exactly.
+  // Optional: saved pre-visual snapshots created before this field exist keep loading.
+  pixelMap?: Screen | null;
 }
 
 export interface ModelLibraryEntry {

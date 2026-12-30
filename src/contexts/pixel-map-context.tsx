@@ -171,8 +171,7 @@ export function PixelMapProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    if (pixelMapMode !== 'advanced' || products.length === 0) return;
-    setScreens(prevScreens => {
+    if (pixelMapMode !== 'advanced' || products.length === 0) return;    setScreens(prevScreens => {
       let changed = false;
       const nextScreens = prevScreens.map(screen => {
         if (screen.sections.length > 0 || !screen.selectedProductId) return screen;
@@ -195,6 +194,17 @@ export function PixelMapProvider({ children }: { children: ReactNode }) {
       return changed ? nextScreens : prevScreens;
     });
   }, [pixelMapMode, products, screens]);
+
+  // Debounced autosave so other tabs (e.g. the Pre-Visual 3D wall) can mirror
+  // Pixel Map edits live, before the project is saved to the cloud.
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      try {
+        localStorage.setItem("pixel-mapper-autosave", JSON.stringify({ screens }));
+      } catch { /* storage full or unavailable */ }
+    }, 600);
+    return () => clearTimeout(timer);
+  }, [screens]);
 
   const currentScreen = useMemo(() => screens.find(s => s.id === currentScreenId) || screens[0], [screens, currentScreenId]);
   

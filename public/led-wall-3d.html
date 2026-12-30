@@ -287,6 +287,8 @@ resize();build();
 document.querySelectorAll('input,select').forEach(i=>i.addEventListener('change',build));
 document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>look(...b.dataset.v.split(',').map(Number)));
 gl.setAnimationLoop(()=>gl.render(scene,cam));
+// MapMyLED host hook: lets the app repaint the front texture with the live Pixel Map.
+window.__mml3d={tex,cv,build,look};
 </script>
 </body>
 </html>
