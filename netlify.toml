@@ -16,3 +16,15 @@ from = "/CONTENT_DELIVERABLES_Untitled_Project_gjgj_1_0_(1)"
 to = "/.netlify/functions/___netlify-server-handler"
 status = 200
 force = true
+
+[[redirects]]
+from = "/led-wall-3d"
+to = "/.netlify/functions/___netlify-server-handler"
+status = 200
+force = true
+
+[[redirects]]
+from = "/pre-visual-3d-MAIN_STAGE_LED_(2)"
+to = "/.netlify/functions/___netlify-server-handler"
+status = 200
+force = true
