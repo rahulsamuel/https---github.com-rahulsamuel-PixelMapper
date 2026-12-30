@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { PreVisual3DSettings } from "@/components/pre-visual/pre-visual-3d-controls";
 import type { Screen } from "@/contexts/pixel-map-types";
 import { paintPixelMapTexture } from "@/components/pre-visual/pixel-map-texture";
@@ -29,6 +29,8 @@ const cameraValues: Record<NonNullable<Props["camera"]>, string> = {
 export default function PreVisualTab(props: Props) {
   const frameRef = useRef<HTMLIFrameElement>(null);
   const viewerRef = useRef<ViewerHook | null>(null);
+  const [viewerReady, setViewerReady] = useState(false);
+  const lastAutosaveRef = useRef<string | null>(null);
 
   const getViewer = useCallback((): ViewerHook | null => {
     if (viewerRef.current) return viewerRef.current;
@@ -116,8 +118,10 @@ export default function PreVisualTab(props: Props) {
     const tctx = textureCanvas.getContext("2d");
     const rctx = result.canvas.getContext("2d");
     if (!tctx || !rctx) return false;
-    textureCanvas.width = result.canvas.width;
-    textureCanvas.height = result.canvas.height;
+    // Only resize (which clears the canvas) when the dimensions actually change,
+    // otherwise repaints flash a blank texture for one frame.
+    if (textureCanvas.width !== result.canvas.width) textureCanvas.width = result.canvas.width;
+    if (textureCanvas.height !== result.canvas.height) textureCanvas.height = result.canvas.height;
     tctx.drawImage(result.canvas, 0, 0);
     texture.needsUpdate = true;
     return true;
@@ -149,6 +153,8 @@ export default function PreVisualTab(props: Props) {
   useEffect(() => {
     const applyAutosave = (raw: string | null) => {
       if (!raw || !props.screen) return;
+      if (raw === lastAutosaveRef.current) return;
+      lastAutosaveRef.current = raw;
       try {
         const data = JSON.parse(raw);
         const screens: Screen[] = Array.isArray(data?.screens) ? data.screens : [];
@@ -199,6 +205,8 @@ export default function PreVisualTab(props: Props) {
     viewerRef.current = null;
     syncViewer();
     paintTexture(props.screen);
+    lastAutosaveRef.current = null;
+    setViewerReady(true);
   }, [syncViewer, paintTexture, props.screen]);
 
   useEffect(() => {
@@ -207,12 +215,15 @@ export default function PreVisualTab(props: Props) {
 
   return (
     <div className="h-full min-h-0 w-full overflow-hidden bg-[#080b10]">
+      {/* Hidden until its dark theme is applied, so the viewer's light default
+          theme never flashes. color-scheme dark keeps about:blank dark too. */}
       <iframe
         ref={frameRef}
         title="LED wall pre-visual"
         src="/led-wall-3d.html"
         onLoad={handleLoad}
         className="h-full min-h-0 w-full border-0"
+        style={{ colorScheme: "dark", visibility: viewerReady ? "visible" : "hidden" }}
       />
     </div>
   );
