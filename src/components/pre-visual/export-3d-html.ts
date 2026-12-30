@@ -39,6 +39,22 @@ const mountingLabels: Record<PreVisual3DSettings["m"], string> = {
 // Builds a standalone copy of the public 3D viewer showing only the dark
 // preview, with the selected screen's Pixel Map baked into the front texture
 // and a draggable read-only info card. Orbit/zoom come from the viewer itself.
+async function readDataUrl(path: string): Promise<string | null> {
+  try {
+    const response = await fetch(path);
+    if (!response.ok) return null;
+    const blob = await response.blob();
+    return await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(blob);
+    });
+  } catch {
+    return null;
+  }
+}
+
 async function inlineViewerLibraries(source: string): Promise<string> {
   const scriptPattern = /<script src="([^"]+)"><\/script>/g;
   const matches = Array.from(source.matchAll(scriptPattern));
@@ -51,7 +67,10 @@ async function inlineViewerLibraries(source: string): Promise<string> {
   }));
 
   return inlineScripts.reduce(
-    (html, { tag, content }) => html.replace(tag, `<script>${content}</script>`),
+    (html, { tag, content }) => {
+      const safeContent = content.replace(/<\/script/gi, "<\\/script");
+      return html.replace(tag, `<script>${safeContent}</script>`);
+    },
     source,
   );
 }
@@ -115,6 +134,11 @@ export async function exportWall3dHtml(
     }
   }
 
+  const logoDataUrl = await readDataUrl("/MapMyLED_wordmark_transparent.png");
+  const logoMarkup = logoDataUrl
+    ? `<div style="padding:14px 14px 10px;border-bottom:1px solid rgba(90,110,140,.2)"><img src="${logoDataUrl}" alt="MapMyLED" style="display:block;width:170px;height:auto;max-height:40px;object-fit:contain;object-position:left center"></div>`
+    : "";
+
   const info = {
     project: escapeHtml(projectName?.trim() || "Untitled project"),
     screen: escapeHtml(screen?.name ?? "Screen"),
@@ -152,9 +176,9 @@ ${textureDataUrl ? `
  img.src=${JSON.stringify(textureDataUrl)};` : ""}
  var card=document.createElement('div');
  card.style.cssText='position:fixed;top:16px;left:16px;z-index:9999;min-width:230px;max-width:300px;font:13px/1.45 system-ui,-apple-system,sans-serif;color:#e8edf5;background:rgba(13,18,26,.92);backdrop-filter:blur(8px);border:1px solid rgba(90,110,140,.35);border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.5);overflow:hidden;user-select:none';
- card.innerHTML='<div id="mml-info-head" style="display:flex;align-items:center;gap:8px;padding:10px 14px;cursor:grab;background:rgba(255,255,255,.04);border-bottom:1px solid rgba(90,110,140,.25)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#8fa7c7" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg><span style="font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#8fa7c7">Wall details</span></div><div style="padding:12px 14px 14px"><div style="font-size:14px;font-weight:700;color:#f4f7fb">${info.project}</div><div style="font-size:12px;color:#9fb2cc;margin-top:1px">${info.screen}</div><div style="margin-top:10px;border-top:1px solid rgba(90,110,140,.2);padding-top:10px;display:grid;grid-template-columns:auto 1fr;gap:5px 14px;font-size:12px"><span style="color:#8fa7c7">Size (tiles)</span><span style="font-weight:600;text-align:right">${info.tiles}</span><span style="color:#8fa7c7">Resolution</span><span style="font-weight:600;text-align:right">${info.pixels}</span><span style="color:#8fa7c7">Metric</span><span style="font-weight:600;text-align:right">${info.metric}</span><span style="color:#8fa7c7">Imperial</span><span style="font-weight:600;text-align:right">${info.imperial}</span><span style="color:#8fa7c7">Rigging</span><span style="font-weight:600;text-align:right">${info.mounting}</span></div></div>';
+ card.innerHTML='${logoMarkup}<div id="mml-info-head" style="display:flex;align-items:center;gap:8px;padding:10px 14px;cursor:grab;background:rgba(255,255,255,.04);border-bottom:1px solid rgba(90,110,140,.25)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#8fa7c7" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg><span style="font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#8fa7c7">Wall details</span></div><div style="padding:12px 14px 14px"><div style="font-size:14px;font-weight:700;color:#f4f7fb">${info.project}</div><div style="font-size:12px;color:#9fb2cc;margin-top:1px">${info.screen}</div><div style="margin-top:10px;border-top:1px solid rgba(90,110,140,.2);padding-top:10px;display:grid;grid-template-columns:auto 1fr;gap:5px 14px;font-size:12px"><span style="color:#8fa7c7">Size (tiles)</span><span style="font-weight:600;text-align:right">${info.tiles}</span><span style="color:#8fa7c7">Resolution</span><span style="font-weight:600;text-align:right">${info.pixels}</span><span style="color:#8fa7c7">Metric</span><span style="font-weight:600;text-align:right">${info.metric}</span><span style="color:#8fa7c7">Imperial</span><span style="font-weight:600;text-align:right">${info.imperial}</span><span style="color:#8fa7c7">Rigging</span><span style="font-weight:600;text-align:right">${info.mounting}</span></div></div>';
  document.body.appendChild(card);
- var head=card.firstElementChild;
+ var head=document.getElementById('mml-info-head');
  var dragging=false,sx=0,sy=0,ox=0,oy=0;
  head.addEventListener('pointerdown',function(e){
   if(e.button!==0)return;
