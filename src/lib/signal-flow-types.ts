@@ -90,7 +90,7 @@ export interface CableType {
 
 export type CableStyle = "curved" | "rounded-elbow";
 
-export const DEFAULT_CABLE_STYLE: CableStyle = "curved";
+export const DEFAULT_CABLE_STYLE: CableStyle = "rounded-elbow";
 
 export interface SignalFlowData {
   devices: SignalFlowDevice[];

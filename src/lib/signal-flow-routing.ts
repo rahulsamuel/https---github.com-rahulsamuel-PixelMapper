@@ -36,7 +36,7 @@ const ELBOW_CORNER_RADIUS = 14;
 
 export const CABLE_STYLE_OPTIONS: { value: CableStyle; label: string; description: string }[] = [
   { value: "curved", label: "Curved", description: "Smooth curved cables" },
-  { value: "rounded-elbow", label: "Rounded L", description: "Right-angle cables that route around devices" },
+  { value: "rounded-elbow", label: "45° PCB", description: "45-degree cable turns with crossing hops" },
 ];
 
 export function routeCables(
@@ -48,7 +48,11 @@ export function routeCables(
 
   if (style === "curved") {
     for (const input of inputs) {
-      routes.set(input.id, buildCablePath(input.from.point, input.to.point, "curved", input.bends));
+      const points = [input.from.point, ...(input.bends ?? []), input.to.point];
+      routes.set(input.id, {
+        ...buildCablePath(input.from.point, input.to.point, "curved", input.bends),
+        points,
+      });
     }
     return routes;
   }
@@ -66,7 +70,7 @@ export function routeCables(
   let index = 0;
   for (const [id, points] of polylines) {
     routes.set(id, {
-      d: elbowPathWithHops(points, index, all),
+      d: pcbPathWithHops(points, index, all),
       points,
       ...polylineMidpoint(points),
     });
@@ -105,47 +109,45 @@ export function buildCablePath(
 const HOP_RADIUS = 6;
 const MIN_HOP_SPACING = 13;
 
-// Rounded-elbow trace with a hop arc where it crosses another cable, so
-// crossings stay readable the way PCB traces do.
-export function elbowPathWithHops(points: RoutePoint[], index: number, all: RoutePoint[][]): string {
-  const n = points.length;
-  if (n < 2) return "";
+// PCB-style trace with clipped 45-degree joins and a hop arc at crossings.
+export function pcbPathWithHops(points: RoutePoint[], index: number, all: RoutePoint[][]): string {
+  const segments = (path: RoutePoint[]) => path.slice(1).map((b, i) => [path[i], b] as const);
   const between = (v: number, a: number, b: number) => v > Math.min(a, b) + 1 && v < Math.max(a, b) - 1;
-  const segments = (p: RoutePoint[]) => p.slice(1).map((b, i) => [p[i], b] as const);
+  const length = (a: RoutePoint, b: RoutePoint) => Math.abs(b.x - a.x) + Math.abs(b.y - a.y);
+  const toward = (a: RoutePoint, b: RoutePoint, amount: number): RoutePoint => ({
+    x: a.x + Math.sign(b.x - a.x) * amount,
+    y: a.y + Math.sign(b.y - a.y) * amount,
+  });
+  const cut = (corner: number) =>
+    corner > 0 && corner < points.length - 1
+      ? Math.min(7, length(points[corner - 1], points[corner]) / 2, length(points[corner], points[corner + 1]) / 2)
+      : 0;
 
   let d = `M ${points[0].x} ${points[0].y}`;
-  for (let k = 0; k < n - 1; k++) {
-    const p = points[k];
-    const q = points[k + 1];
-    const rPrev = k > 0 ? Math.min(ELBOW_CORNER_RADIUS, distance(points[k - 1], p) / 2, distance(p, q) / 2) : 0;
-    const rNext = k < n - 2 ? Math.min(ELBOW_CORNER_RADIUS, distance(p, q) / 2, distance(q, points[k + 2]) / 2) : 0;
-    const a = rPrev >= 0.5 ? pointTowards(p, q, rPrev) : p;
-    const b = k < n - 2 && rNext >= 0.5 ? pointTowards(q, p, rNext) : q;
-    if (k > 0) d += ` L ${a.x} ${a.y}`;
+  segments(points).forEach(([p, q], k) => {
+    const a = toward(p, q, cut(k));
+    const b = toward(q, p, cut(k + 1));
+    if (k) d += ` L ${a.x} ${a.y}`;
     if (p.y === q.y) {
-      const dir = Math.sign(q.x - p.x);
-      const xs: number[] = [];
-      all.forEach((other, j) => {
-        if (j === index) return;
+      const direction = Math.sign(q.x - p.x);
+      const crossings: number[] = [];
+      all.forEach((other, otherIndex) => {
+        if (otherIndex === index) return;
         for (const [u, v] of segments(other)) {
-          if (u.x === v.x && between(u.x, a.x + 5 * dir, b.x - 5 * dir) && between(p.y, u.y, v.y)) {
-            xs.push(u.x);
+          if (u.x === v.x && between(u.x, a.x + 5 * direction, b.x - 5 * direction) && between(p.y, u.y, v.y)) {
+            crossings.push(u.x);
           }
         }
       });
-      let last: number | null = null;
-      for (const x of xs.sort((m, c) => (m - c) * dir)) {
-        if (last !== null && Math.abs(x - last) < MIN_HOP_SPACING) continue;
-        d += ` L ${x - HOP_RADIUS * dir} ${p.y} A ${HOP_RADIUS} ${HOP_RADIUS} 0 0 ${dir > 0 ? 1 : 0} ${x + HOP_RADIUS * dir} ${p.y}`;
-        last = x;
+      let lastCrossing: number | null = null;
+      for (const x of crossings.sort((left, right) => (left - right) * direction)) {
+        if (lastCrossing !== null && Math.abs(x - lastCrossing) < MIN_HOP_SPACING) continue;
+        d += ` L ${x - HOP_RADIUS * direction} ${p.y} A ${HOP_RADIUS} ${HOP_RADIUS} 0 0 ${direction > 0 ? 1 : 0} ${x + HOP_RADIUS * direction} ${p.y}`;
+        lastCrossing = x;
       }
     }
     d += ` L ${b.x} ${b.y}`;
-    if (k < n - 2 && rNext >= 0.5) {
-      const after = pointTowards(q, points[k + 2], rNext);
-      d += ` Q ${q.x} ${q.y} ${after.x} ${after.y}`;
-    }
-  }
+  });
   return d;
 }
 

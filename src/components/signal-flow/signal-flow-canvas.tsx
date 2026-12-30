@@ -227,16 +227,24 @@ function getCableLabelWidth(label: string): number {
   return Math.max(30, label.length * 6.6 + 12);
 }
 
-function cableLabelPositions(
+function cableLabelPosition(
   endpoints: { from: RouteEndpoint; to: RouteEndpoint },
   bends: RoutePoint[] | undefined
-): { start: RoutePoint; end: RoutePoint } {
-  const after = bends && bends.length > 0 ? bends[0] : endpoints.to.point;
-  const before = bends && bends.length > 0 ? bends[bends.length - 1] : endpoints.from.point;
-  return {
-    start: offsetPoint(endpoints.from.point, after, CABLE_LABEL_OFFSET),
-    end: offsetPoint(endpoints.to.point, before, CABLE_LABEL_OFFSET),
-  };
+): RoutePoint {
+  const anchors = [endpoints.from.point, ...(bends ?? []), endpoints.to.point];
+  const lengths = anchors.slice(1).map((point, index) => Math.hypot(point.x - anchors[index].x, point.y - anchors[index].y));
+  const halfway = lengths.reduce((sum, length) => sum + length, 0) / 2;
+  let remaining = halfway;
+  for (let index = 1; index < anchors.length; index++) {
+    const start = anchors[index - 1];
+    const end = anchors[index];
+    const segmentLength = lengths[index - 1];
+    if (remaining <= segmentLength) {
+      return offsetPoint(start, end, Math.max(0, remaining - CABLE_LABEL_OFFSET / 2));
+    }
+    remaining -= segmentLength;
+  }
+  return anchors[anchors.length - 1];
 }
 
 function resolveConnectionEndpoints(conn: SignalFlowConnection, devices: SignalFlowDevice[]) {
@@ -567,7 +575,7 @@ export function SignalFlowCanvas({ data, onChange, exportRef, projectPicker, loa
         toDeviceId: device.id,
         toPortId: portId,
         cableType,
-        label: "",
+        label: `${getCableName(cableType)} ${data.connections.length + 1}`,
       };
       update((prev) => ({ ...prev, connections: [...prev.connections, newConn] }));
       setConnectingFrom(null);
@@ -958,11 +966,12 @@ export function SignalFlowCanvas({ data, onChange, exportRef, projectPicker, loa
             className="pointer-events-none absolute inset-0 z-20 h-full w-full"
             style={{ overflow: "visible" }}
           >
-            {data.connections.map((conn) => {
+            {data.connections.map((conn, index) => {
               const endpoints = resolveConnectionEndpoints(conn, data.devices);
-              const labelPositions = conn.label && endpoints ? cableLabelPositions(endpoints, conn.bends) : null;
-              if (!labelPositions || !conn.label) return null;
-              const labelWidth = getCableLabelWidth(conn.label);
+              const label = conn.label || `${getCableName(conn.cableType)} ${index + 1}`;
+              const labelPosition = endpoints ? cableLabelPosition(endpoints, conn.bends) : null;
+              if (!labelPosition) return null;
+              const labelWidth = getCableLabelWidth(label);
               const labelProps = {
                 fill: getCableColor(conn.cableType),
                 fontSize: "11",
@@ -976,24 +985,20 @@ export function SignalFlowCanvas({ data, onChange, exportRef, projectPicker, loa
               };
               return (
                 <g key={`label-${conn.id}`} data-cable-label>
-                  {[labelPositions.start, labelPositions.end].map((position, index) => (
-                    <g key={index}>
-                      <rect
-                        data-cable-label-bg
-                        x={position.x - labelWidth / 2}
-                        y={position.y - CABLE_LABEL_HEIGHT / 2}
-                        width={labelWidth}
-                        height={CABLE_LABEL_HEIGHT}
-                        rx={CABLE_LABEL_HEIGHT / 2}
-                        fill="#0a0a0a"
-                        stroke={getCableColor(conn.cableType)}
-                        strokeWidth="1"
-                      />
-                      <text data-cable-label x={position.x} y={position.y} {...labelProps}>
-                        {conn.label}
-                      </text>
-                    </g>
-                  ))}
+                  <rect
+                    data-cable-label-bg
+                    x={labelPosition.x - labelWidth / 2}
+                    y={labelPosition.y - CABLE_LABEL_HEIGHT / 2}
+                    width={labelWidth}
+                    height={CABLE_LABEL_HEIGHT}
+                    rx={CABLE_LABEL_HEIGHT / 2}
+                    fill="#0a0a0a"
+                    stroke={getCableColor(conn.cableType)}
+                    strokeWidth="1"
+                  />
+                  <text data-cable-label x={labelPosition.x} y={labelPosition.y} {...labelProps}>
+                    {label}
+                  </text>
                 </g>
               );
             })}
