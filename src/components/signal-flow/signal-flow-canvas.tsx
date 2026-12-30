@@ -191,6 +191,7 @@ export function SignalFlowCanvas({ data, onChange, exportRef, projectPicker, loa
   const [draggingDevice, setDraggingDevice] = useState<string | null>(null);
   const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
   const dragStartRef = useRef<{ x: number; y: number } | null>(null);
+  const panRef = useRef<{ startX: number; startY: number; scrollLeft: number; scrollTop: number } | null>(null);
   const [connectingFrom, setConnectingFrom] = useState<{
     deviceId: string;
     portId: string;
@@ -210,9 +211,27 @@ export function SignalFlowCanvas({ data, onChange, exportRef, projectPicker, loa
   const { isAdmin } = useAuth();
   const avLayoutState = useRef<LayoutState>({ saved: new Map() });
 
-  const zoomIn = () => setZoom((z) => Math.min(z + 0.1, 2.5));
-  const zoomOut = () => setZoom((z) => Math.max(z - 0.1, 0.3));
-  const zoomReset = () => setZoom(1);
+  const setCanvasZoom = (nextZoom: number) => {
+    const canvas = canvasRef.current;
+    if (!canvas) {
+      setZoom(nextZoom);
+      return;
+    }
+    const rect = canvas.getBoundingClientRect();
+    const focalX = rect.width / 2;
+    const focalY = rect.height / 2;
+    const worldX = (canvas.scrollLeft + focalX) / zoom;
+    const worldY = (canvas.scrollTop + focalY) / zoom;
+    setZoom(nextZoom);
+    requestAnimationFrame(() => {
+      canvas.scrollLeft = worldX * nextZoom - focalX;
+      canvas.scrollTop = worldY * nextZoom - focalY;
+    });
+  };
+
+  const zoomIn = () => setCanvasZoom(Math.min(zoom + 0.1, 2.5));
+  const zoomOut = () => setCanvasZoom(Math.max(zoom - 0.1, 0.3));
+  const zoomReset = () => setCanvasZoom(1);
 
   const avLayout = useMemo(
     () => buildSignalFlowAvLayout(data, avLayoutState.current),
@@ -320,8 +339,8 @@ export function SignalFlowCanvas({ data, onChange, exportRef, projectPicker, loa
       const rect = canvasRef.current.getBoundingClientRect();
       const scrollLeft = canvasRef.current.scrollLeft;
       const scrollTop = canvasRef.current.scrollTop;
-      const visibleCenterX = scrollLeft + rect.width / 2;
-      const visibleCenterY = scrollTop + rect.height / 2;
+      const visibleCenterX = (scrollLeft + rect.width / 2) / zoom;
+      const visibleCenterY = (scrollTop + rect.height / 2) / zoom;
       const visualWidth = SIGNAL_FLOW_DEVICE_WIDTH;
       const visualHeight = Math.max(preset.height, minimumDeviceHeight(preset));
       const x = visibleCenterX - visualWidth / 2;
@@ -332,7 +351,7 @@ export function SignalFlowCanvas({ data, onChange, exportRef, projectPicker, loa
       setSelectedDeviceId(newDevice.id);
       setSelectedConnectionId(null);
     },
-    [update, data.devices]
+    [update, data.devices, zoom]
   );
 
   // Handle device dragging (devices keep a clear gap; selection clears after a real move)
@@ -345,8 +364,8 @@ export function SignalFlowCanvas({ data, onChange, exportRef, projectPicker, loa
       const rect = canvasRef.current.getBoundingClientRect();
       const device = data.devices.find((d) => d.id === draggingDevice);
       if (!device) return;
-      const rawX = Math.max(0, e.clientX - rect.left - dragOffset.x);
-      const rawY = Math.max(0, e.clientY - rect.top - dragOffset.y);
+      const rawX = Math.max(0, (e.clientX - rect.left + canvasRef.current.scrollLeft) / zoom - dragOffset.x);
+      const rawY = Math.max(0, (e.clientY - rect.top + canvasRef.current.scrollTop) / zoom - dragOffset.y);
       const spot = freeSpotDevice(draggingDevice, rawX, rawY, SIGNAL_FLOW_DEVICE_WIDTH, visualDeviceHeight(device), data.devices);
       if (origin && (spot.x !== origin.x || spot.y !== origin.y)) moved = true;
       update((prev) => ({
@@ -368,7 +387,26 @@ export function SignalFlowCanvas({ data, onChange, exportRef, projectPicker, loa
       window.removeEventListener("mousemove", handleMove);
       window.removeEventListener("mouseup", handleUp);
     };
-  }, [draggingDevice, dragOffset, data.devices, update]);
+  }, [draggingDevice, dragOffset, data.devices, update, zoom]);
+
+  useEffect(() => {
+    const handleMove = (e: globalThis.MouseEvent) => {
+      const pan = panRef.current;
+      const canvas = canvasRef.current;
+      if (!pan || !canvas) return;
+      canvas.scrollLeft = pan.scrollLeft - (e.clientX - pan.startX);
+      canvas.scrollTop = pan.scrollTop - (e.clientY - pan.startY);
+    };
+    const handleUp = () => {
+      panRef.current = null;
+    };
+    window.addEventListener("mousemove", handleMove);
+    window.addEventListener("mouseup", handleUp);
+    return () => {
+      window.removeEventListener("mousemove", handleMove);
+      window.removeEventListener("mouseup", handleUp);
+    };
+  }, []);
 
   // Track mouse for cable drawing
   useEffect(() => {
@@ -384,10 +422,16 @@ export function SignalFlowCanvas({ data, onChange, exportRef, projectPicker, loa
     };
   }, [connectingFrom]);
 
-  const handleCanvasMouseDown = () => {
-    if (connectingFrom) return;
+  const handleCanvasMouseDown = (e: MouseEvent) => {
+    if (connectingFrom || e.button !== 0 || !canvasRef.current) return;
     setSelectedDeviceId(null);
     setSelectedConnectionId(null);
+    panRef.current = {
+      startX: e.clientX,
+      startY: e.clientY,
+      scrollLeft: canvasRef.current.scrollLeft,
+      scrollTop: canvasRef.current.scrollTop,
+    };
   };
 
   const handleCanvasClick = (e: MouseEvent) => {
@@ -406,8 +450,8 @@ export function SignalFlowCanvas({ data, onChange, exportRef, projectPicker, loa
     if (!canvasRef.current) return;
     const rect = canvasRef.current.getBoundingClientRect();
     setDragOffset({
-      x: e.clientX - rect.left - device.x,
-      y: e.clientY - rect.top - device.y,
+      x: (e.clientX - rect.left + canvasRef.current.scrollLeft) / zoom - device.x,
+      y: (e.clientY - rect.top + canvasRef.current.scrollTop) / zoom - device.y,
     });
     dragStartRef.current = { x: device.x, y: device.y };
     setDraggingDevice(device.id);
@@ -641,7 +685,7 @@ export function SignalFlowCanvas({ data, onChange, exportRef, projectPicker, loa
       {/* Canvas area */}
       <div
         ref={canvasRef}
-        className="flex-1 relative overflow-auto bg-[#0a0a0a]"
+        className="flex-1 relative overflow-auto cursor-grab bg-[#0a0a0a]"
         style={{
           backgroundImage: "radial-gradient(circle, #4a4a4a 1px, transparent 1px)",
           backgroundSize: `${20 * zoom}px ${20 * zoom}px`,
@@ -651,7 +695,7 @@ export function SignalFlowCanvas({ data, onChange, exportRef, projectPicker, loa
         onWheel={(e) => {
           if (e.ctrlKey || e.metaKey) {
             e.preventDefault();
-            setZoom((z) => Math.max(0.3, Math.min(2.5, z - e.deltaY * 0.001)));
+            setCanvasZoom(Math.max(0.3, Math.min(2.5, zoom - e.deltaY * 0.001)));
           }
         }}
       >
