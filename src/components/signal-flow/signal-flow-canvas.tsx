@@ -639,9 +639,8 @@ export function SignalFlowCanvas({ data, onChange, exportRef, projectPicker, loa
         ref={canvasRef}
         className="flex-1 relative overflow-auto bg-[#0a0a0a]"
         style={{
-          backgroundImage:
-            "radial-gradient(circle, rgba(255,255,255,0.04) 1px, transparent 1px)",
-          backgroundSize: `${24 * zoom}px ${24 * zoom}px`,
+          backgroundImage: "radial-gradient(circle, #4a4a4a 1px, transparent 1px)",
+          backgroundSize: `${20 * zoom}px ${20 * zoom}px`,
         }}
         onMouseDown={handleCanvasMouseDown}
         onClick={handleCanvasClick}
@@ -750,7 +749,7 @@ export function SignalFlowCanvas({ data, onChange, exportRef, projectPicker, loa
                         />
                         <span
                           data-export-label="port"
-                          className="absolute right-full mr-2 block w-[104px] truncate text-right text-[10px] leading-4 text-white/80"
+                          className="ml-1.5 block w-[80px] truncate text-[10px] leading-4 text-white/80"
                           title={p.port.label}
                         >
                           {p.port.label}
@@ -764,7 +763,7 @@ export function SignalFlowCanvas({ data, onChange, exportRef, projectPicker, loa
                       <div data-export-port key={p.port.id} className="absolute flex items-center justify-end" style={{ right: -PORT_RADIUS, top: absY - DEVICE_HEADER_HEIGHT - PORT_RADIUS }}>
                         <span
                           data-export-label="port"
-                          className="absolute left-full ml-2 block w-[104px] truncate text-left text-[10px] leading-4 text-white/80"
+                          className="mr-1.5 block w-[80px] truncate text-right text-[10px] leading-4 text-white/80"
                           title={p.port.label}
                         >
                           {p.port.label}

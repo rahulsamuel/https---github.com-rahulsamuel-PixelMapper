@@ -27,6 +27,7 @@ import {
   type SignalFlowDiagram,
 } from "@/lib/signal-flow-client";
 import { downloadSignalFlow, type SignalFlowExportFormat, type SignalFlowExportMode } from "@/lib/signal-flow-download";
+import { sampleSignalFlow } from "@/lib/signal-flow-sample";
 import { SignalFlowExportMenu, type SignalFlowExportJob } from "@/components/signal-flow/signal-flow-export-menu";
 import { checkSaveTarget, isSaveTargetCurrent } from "@/lib/project-selection-guard";
 import { ProjectMismatchDialog } from "@/components/projects/project-mismatch-dialog";
@@ -173,6 +174,16 @@ export default function SignalFlowPage() {
     }
   });
 
+  const loadSample = () => {
+    const sample = sampleSignalFlow();
+    setDiagramData({
+      devices: sample.devices.map((d) => ({ ...d, ports: d.ports.map((p) => ({ ...p })) })),
+      connections: sample.connections.map((c) => ({ ...c })),
+      cableTypes: dbCableTypes ?? DEFAULT_CABLE_TYPES,
+    });
+    setDirty(true);
+  };
+
   const handleClear = () => {
     setDiagramData(EMPTY_DATA);
     setDirty(true);
@@ -229,6 +240,9 @@ export default function SignalFlowPage() {
           </div>
 
           <div className="flex items-center gap-2 ml-auto">
+            <Button variant="outline" size="sm" onClick={loadSample}>
+              Load sample system
+            </Button>
             <SignalFlowExportMenu
               disabled={diagramData.devices.length === 0 || exporting !== null}
               exporting={exporting}
