@@ -193,6 +193,7 @@ export async function exportWall3dHtml(
         : "—",
     mounting: mountingLabels[settings.m],
   };
+  const screenshotFileName = JSON.stringify(`${fileNameBase}-3d-view.png`);
 
   // The injected code runs inside the viewer's own script scope, where the
   // control helper ($), texture canvas (cv), texture (tex), build and look
@@ -217,6 +218,33 @@ ${textureDataUrl ? `
  card.style.cssText='position:fixed;top:16px;left:16px;z-index:9999;min-width:230px;max-width:300px;font:13px/1.45 system-ui,-apple-system,sans-serif;color:#e8edf5;background:rgba(13,18,26,.92);backdrop-filter:blur(8px);border:1px solid rgba(90,110,140,.35);border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.5);overflow:hidden;user-select:none';
  card.innerHTML=${jsLiteral(logoMarkup + `<div id="mml-info-head" style="display:flex;align-items:center;gap:8px;padding:10px 14px;cursor:grab;background:rgba(255,255,255,.04);border-bottom:1px solid rgba(90,110,140,.25)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#8fa7c7" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg><span style="font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#8fa7c7">LED wall info</span></div><div style="padding:12px 14px 14px"><div style="font-size:14px;font-weight:700;color:#f4f7fb">${info.project}</div><div style="font-size:12px;color:#9fb2cc;margin-top:1px">${info.screen}</div><div style="margin-top:10px;border-top:1px solid rgba(90,110,140,.2);padding-top:10px;display:grid;grid-template-columns:auto 1fr;gap:5px 14px;font-size:12px"><span style="color:#8fa7c7">Size (tiles)</span><span style="font-weight:600;text-align:right">${info.tiles}</span><span style="color:#8fa7c7">Resolution</span><span style="font-weight:600;text-align:right">${info.pixels}</span><span style="color:#8fa7c7">Metric</span><span style="font-weight:600;text-align:right">${info.metric}</span><span style="color:#8fa7c7">Imperial</span><span style="font-weight:600;text-align:right">${info.imperial}</span><span style="color:#8fa7c7">Rigging</span><span style="font-weight:600;text-align:right">${info.mounting}</span></div><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:14px"><button type="button" data-mml-camera="0,0,1" style="font:inherit;font-size:12px;color:#263343;background:#e8edf4;border:1px solid #c1ccd9;border-radius:7px;padding:8px 4px;cursor:pointer">Front</button><button type="button" data-mml-camera="1,0,0" style="font:inherit;font-size:12px;color:#263343;background:#e8edf4;border:1px solid #c1ccd9;border-radius:7px;padding:8px 4px;cursor:pointer">Side</button><button type="button" data-mml-camera="0,0,-1" style="font:inherit;font-size:12px;color:#263343;background:#e8edf4;border:1px solid #c1ccd9;border-radius:7px;padding:8px 4px;cursor:pointer">Back</button><button type="button" data-mml-camera="0,1,0.01" style="font:inherit;font-size:12px;color:#263343;background:#e8edf4;border:1px solid #c1ccd9;border-radius:7px;padding:8px 4px;cursor:pointer">Top</button></div></div>`)};
  document.body.appendChild(card);
+ var cardBody=card.lastElementChild;
+ var actions=document.createElement('div');
+ actions.style.cssText='display:flex;flex-direction:column;gap:8px;margin-top:14px;padding-top:12px;border-top:1px solid rgba(90,110,140,.2)';
+ actions.innerHTML='<button type="button" data-mml-action="screenshot" style="width:100%;font:inherit;font-size:12px;font-weight:600;color:#ffffff;background:#1857c4;border:1px solid #2f70df;border-radius:7px;padding:9px 10px;cursor:pointer">Download high-resolution PNG</button><div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><span style="font-size:12px;color:#8fa7c7">Lighting</span><div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;flex:1"><button type="button" data-mml-light="day" aria-pressed="true" style="font:inherit;font-size:12px;color:#ffffff;background:#1857c4;border:1px solid #2f70df;border-radius:7px;padding:7px 4px;cursor:pointer">Day</button><button type="button" data-mml-light="night" aria-pressed="false" style="font:inherit;font-size:12px;color:#263343;background:#e8edf4;border:1px solid #c1ccd9;border-radius:7px;padding:7px 4px;cursor:pointer">Night</button></div></div>';
+ cardBody.appendChild(actions);
+ var screenshotButton=actions.querySelector('[data-mml-action="screenshot"]');
+ screenshotButton.addEventListener('click',function(){
+  var captureRenderer=new THREE.WebGLRenderer({antialias:true,alpha:false,preserveDrawingBuffer:true});
+  var captureScale=Math.min(Math.max(devicePixelRatio||1,1)*2,4);
+  captureRenderer.setPixelRatio(captureScale);
+  captureRenderer.setSize(Math.max(1,view.clientWidth),Math.max(1,view.clientHeight),false);
+  captureRenderer.setClearColor(0x080b10,1);
+  captureRenderer.render(scene,cam);
+  var image=captureRenderer.domElement.toDataURL('image/png');
+  captureRenderer.dispose();
+  var download=document.createElement('a');download.href=image;download.download=${screenshotFileName};download.click();
+ });
+ var hemisphere=scene.children.find(function(object){return object.isHemisphereLight;});
+ var lightButtons=actions.querySelectorAll('[data-mml-light]');
+ function applyLighting(mode){
+  var isDay=mode==='day';
+  if(hemisphere){hemisphere.intensity=isDay?1:.22;hemisphere.color.set(isDay?0xffffff:0x7184b0);hemisphere.groundColor.set(isDay?0x334455:0x06080e);}
+  sun.intensity=isDay?.5:.08;sun.color.set(isDay?0xffffff:0x8ea9e8);
+  lightButtons.forEach(function(button){var active=button.dataset.mmlLight===mode;button.style.background=active?'#1857c4':'#e8edf4';button.style.color=active?'#ffffff':'#263343';button.setAttribute('aria-pressed',active?'true':'false');});
+ }
+ lightButtons.forEach(function(button){button.addEventListener('click',function(){applyLighting(button.dataset.mmlLight);});});
+ applyLighting('day');
  card.querySelectorAll('[data-mml-camera]').forEach(function(button){
   button.addEventListener('click',function(){
    var vector=button.dataset.mmlCamera.split(',').map(Number);look(vector[0],vector[1],vector[2]);
