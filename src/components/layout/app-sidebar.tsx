@@ -9,6 +9,7 @@ import {
   Zap,
   Server,
   Cable,
+  AudioLines,
   Box,
   LogOut,
   User,
@@ -43,6 +44,7 @@ const navItems: { href: string; label: string; icon: React.ElementType; exact?: 
   { href: "/power-data", label: "Power & Data", icon: Zap, tab: "power-data" },
   { href: "/rack-drawing", label: "Rack Drawing", icon: Server, tab: "rack-drawing" },
   { href: "/signal-flow", label: "Signal Flow", icon: Cable, tab: "signal-flow" },
+  { href: "/av-designer", label: "A/V Designer", icon: AudioLines, tab: "av-designer" },
   { href: "/pre-visual", label: "Pre-Visual", icon: Box, tab: "pre-visual" },
 ];
 

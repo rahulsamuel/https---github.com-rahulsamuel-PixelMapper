@@ -2,13 +2,14 @@
 
 import { supabase } from "@/lib/supabase/client";
 
-export type TabKey = "power_data" | "rack_drawing" | "pre_visual" | "signal_flow" | "hardware_list" | "tech_doc";
+export type TabKey = "power_data" | "rack_drawing" | "pre_visual" | "signal_flow" | "hardware_list" | "tech_doc" | "av_designer";
 
 export const TAB_IDENTIFIER_LABELS: Record<TabKey, string> = {
   power_data: "Power & Data",
   rack_drawing: "Rack Drawing",
   pre_visual: "Pre-Visual",
   signal_flow: "Signal Flow",
+  av_designer: "A/V Designer",
   hardware_list: "Hardware List",
   tech_doc: "Technical Document",
 };

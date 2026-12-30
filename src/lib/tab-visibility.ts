@@ -13,6 +13,7 @@ export type TabKey =
   | 'hardware-list'
   | 'rack-drawing'
   | 'signal-flow'
+  | 'av-designer'
   | 'pre-visual'
   | 'my-products'
   | 'add-led';
@@ -25,6 +26,7 @@ export const TAB_KEYS: TabKey[] = [
   'hardware-list',
   'rack-drawing',
   'signal-flow',
+  'av-designer',
   'pre-visual',
   'my-products',
   'add-led',
@@ -38,6 +40,7 @@ export const TAB_LABELS: Record<TabKey, string> = {
   'hardware-list': 'Hardware List',
   'rack-drawing': 'Rack Drawing',
   'signal-flow': 'Signal Flow',
+  'av-designer': 'A/V Designer',
   'pre-visual': 'Pre-Visual',
   'my-products': 'My Products',
   'add-led': 'Add LED Product',
