@@ -3,12 +3,11 @@
 ## Product intent & audience
 
 - Next.js + Supabase app managing LED display devices in categories, with Pixel Map workspace (LED Grid, Wiring Diagram, Raster Map, Deliverables, Equipment, Test Video, Technical Document, Rack Drawing), and a Projects tab (per-row JSON export/import, name search, rows-per-page, login prefetch spinner).
-- In progress: combining **Signal Flow** and **A/V Designer** into a single A/V Designer tab — Signal Flow's left-side library/settings/behavior merged into A/V Designer's workspace. Assistant asked 3 clarifying questions (remove Signal Flow menu entry? full Signal Flow left panel in new tab? migrate existing diagrams?) with recommendation: one A/V Designer tab with Signal Flow library/controls on left and existing diagrams accessible inside it. User response pending — do not implement until confirmed.
 - Sidebar tools section (Pixel Map, LED Calculator, Signal Flow, A/V Designer, etc.) hidden entirely when signed out; only Home and Login show. Tab visibility requires signed-in status, active access (trial or paid), and full browser refresh (or redeploy on live site).
+- Signal Flow and A/V Designer remain **separate tabs**. User chose to enhance the existing Signal Flow tab with A/V Designer behaviors rather than merge tools: Signal Flow now has overview minimap (bottom-right, click/drag to navigate), crossing-cable hop arcs, non-overlapping device placement/dragging, and selection clearing after a real move. Signal Flow's left panel, custom-device dialog, cable types, bends, exports, and its own DB save flow untouched; no new data fields, so existing saved diagrams remain compatible. A/V Designer tab unchanged.
 - Admin role: manages categories, products, Users tab with activity timelines and per-user controls.
 - Freehand wiring: connected data/power segments; power shows tile counts with watts/amps (120/208 V); segments combinable into named lines; pixel load % per data line from LED Calculator config.
-- Monetization (implemented): Stripe subscriptions, Basic $5.99/mo, Pro $9.99/mo; 7-day trial grace period with full access, enforced via DB policies; admin bypasses plans; paywall screen with Stripe card checkout.
-- In-app cancel via Account page: access persists to end of paid period; same page allows resubscribe/upgrade. Product adding included with any plan; old receipts viewable.
+- Monetization (implemented): Stripe subscriptions, Basic $5.99/mo, Pro $9.99/mo; 7-day trial with full access enforced via DB policies; admin bypasses plans; paywall screen with Stripe card checkout. In-app cancel via Account page (access persists to period end; resubscribe/upgrade there). Product adding included with any plan; old receipts viewable.
 - Profile management: Account page edits display name/company (inline, 100-char limits), avatar upload (JPG/PNG/WebP, ≤2 MB, per-user private storage, initials fallback), password change with live checklist.
 - Landing page testimonials section exists but hidden via `hidden` attribute until real customer data exists.
 
@@ -28,6 +27,7 @@
 - Wiring badges: main on first tile, backup on last; per-line auto colors from kind-specific 12-color palettes (no repeats); in-app delete confirmation.
 - Subscription UX: "Choose your plan" paywall with two plan cards; Account page shows plan, billing period end, Cancel; admin Users rows show Plan badge and grant/revoke dropdown.
 - Account profile UX: inline edit with save/cancel; camera badge on avatar; live password checklist with mismatch warning.
+- Signal Flow canvas UX: live cable rerouting during drags; new minimap, hop arcs, and no-overlap behaviors match A/V Designer feel.
 
 ## Decisions, constraints & rationale
 
@@ -44,10 +44,10 @@
 
 ## Open questions & assumptions
 
-- **Signal Flow + A/V Designer merge:** awaiting user answers on (1) removing Signal Flow menu entry, (2) scope of Signal Flow left panel in combined tab, (3) whether existing Signal Flow diagrams migrate into A/V Designer.
 - Pending from user: two Stripe price IDs for `STRIPE_PRICE_BASIC` / `STRIPE_PRICE_PRO` secrets — checkout non-functional until then.
 - Assumption: webhook endpoint has subscription events enabled; user to confirm.
 - Tier feature differentiation (Pro beyond Basic) not yet defined — assistant's judgment OK.
 - Admin may need to complete half-tile link assignments beyond SA2.6.
 - Password requirement mismatch between signup and change form may want aligning.
 - Real customer testimonials needed; timing unknown.
+- Awaiting user verification that new Signal Flow behaviors (minimap, hop arcs, no-overlap) feel right in practice.
