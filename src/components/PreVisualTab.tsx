@@ -40,11 +40,12 @@ export default function PreVisualTab(props: Props) {
     for (const [id, value] of values) {
       if (value === undefined) continue;
       const element = document.getElementById(id);
-      if (!(element instanceof HTMLInputElement || element instanceof HTMLSelectElement)) continue;
+      if (!element || (element.tagName !== "INPUT" && element.tagName !== "SELECT")) continue;
+      const field = element as HTMLInputElement | HTMLSelectElement;
       const nextValue = String(value);
-      if (element.value !== nextValue) {
-        element.value = nextValue;
-        changedElement ??= element;
+      if (field.value !== nextValue) {
+        field.value = nextValue;
+        changedElement ??= field;
       }
     }
 
@@ -55,14 +56,19 @@ export default function PreVisualTab(props: Props) {
     for (const [id, checked] of checkboxes) {
       if (checked === undefined) continue;
       const element = document.getElementById(id);
-      if (!(element instanceof HTMLInputElement)) continue;
-      if (element.checked !== checked) {
-        element.checked = checked;
-        changedElement ??= element;
+      if (!element || element.tagName !== "INPUT") continue;
+      const checkbox = element as HTMLInputElement;
+      if (checkbox.checked !== checked) {
+        checkbox.checked = checked;
+        changedElement ??= checkbox;
       }
     }
 
-    changedElement?.dispatchEvent(new Event("change", { bubbles: true }));
+    if (changedElement) {
+      const changeEvent = document.createEvent("Event");
+      changeEvent.initEvent("change", true, false);
+      changedElement.dispatchEvent(changeEvent);
+    }
 
     if (props.camera) {
       const cameraButton = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-v]"))
@@ -75,8 +81,8 @@ export default function PreVisualTab(props: Props) {
     const document = frameRef.current?.contentDocument;
     if (!document) return;
 
-    let style = document.getElementById("mapmyled-3d-host-style");
-    if (!(style instanceof HTMLStyleElement)) {
+    let style = document.getElementById("mapmyled-3d-host-style") as HTMLStyleElement | null;
+    if (!style || style.tagName !== "STYLE") {
       style = document.createElement("style");
       style.id = "mapmyled-3d-host-style";
       document.head.appendChild(style);

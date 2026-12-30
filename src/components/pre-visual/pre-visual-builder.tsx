@@ -315,7 +315,10 @@ export function PreVisualBuilder() {
             {showWall3d ? (
               <PreVisual3DControls
                 settings={wallSettings}
+                screens={screens.map((screen) => ({ id: screen.id, name: screen.name }))}
+                selectedScreenId={settings.selectedScreenId}
                 onChange={(patch) => setWallSettings((previous) => ({ ...previous, ...patch }))}
+                onSelectScreen={(selectedScreenId) => updateSettings({ selectedScreenId })}
               />
             ) : (
               <PreVisualControls

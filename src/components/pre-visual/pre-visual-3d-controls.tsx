@@ -3,6 +3,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Separator } from "@/components/ui/separator";
 
 export type PreVisual3DSettings = {
   w?: number;
@@ -22,18 +23,37 @@ export type PreVisual3DSettings = {
 
 interface PreVisual3DControlsProps {
   settings: PreVisual3DSettings;
+  screens: { id: string; name: string }[];
+  selectedScreenId: string | null;
   onChange: (patch: Partial<PreVisual3DSettings>) => void;
+  onSelectScreen: (screenId: string) => void;
 }
 
 const fieldClassName = "h-8 text-xs";
 
-export function PreVisual3DControls({ settings, onChange }: PreVisual3DControlsProps) {
+export function PreVisual3DControls({ settings, screens, selectedScreenId, onChange, onSelectScreen }: PreVisual3DControlsProps) {
   return (
     <div className="space-y-4">
       <div>
         <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">LED Wall 3D</Label>
         <p className="mt-1 text-xs text-muted-foreground">Adjust the wall and mounting directly in the preview.</p>
       </div>
+
+      <div className="space-y-2">
+        <Label className="text-xs text-muted-foreground">Screen</Label>
+        <Select value={selectedScreenId ?? ""} onValueChange={onSelectScreen}>
+          <SelectTrigger className={fieldClassName}>
+            <SelectValue placeholder="Select a screen" />
+          </SelectTrigger>
+          <SelectContent>
+            {screens.map((screen) => (
+              <SelectItem key={screen.id} value={screen.id}>{screen.name}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+
+      <Separator />
 
       <div className="grid grid-cols-2 gap-2">
         <NumberField label="Tile width (mm)" value={settings.w} onChange={(w) => onChange({ w })} />
