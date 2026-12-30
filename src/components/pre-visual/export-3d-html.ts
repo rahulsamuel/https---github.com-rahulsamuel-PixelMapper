@@ -9,12 +9,40 @@ const cameraVectors: Record<PreVisual3DSettings["camera"], [number, number, numb
   top: [0, 1, 0.01],
 };
 
-// Builds a standalone copy of the public 3D viewer with the selected screen's
-// Pixel Map baked into the front texture and the wall's current settings as the
-// starting state. Orbit/zoom come from the viewer itself, same as the preview.
+function feetInches(mm: number): string {
+  const totalInches = mm / 25.4;
+  const feet = Math.floor(totalInches / 12);
+  const inches = Math.round((totalInches - feet * 12) * 10) / 10;
+  return inches === 0 ? `${feet}'` : `${feet}' ${inches}"`;
+}
+
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function formatTiles(count: number): string {
+  return Number.isInteger(count) ? String(count) : String(Math.round(count * 10) / 10);
+}
+
+const mountingLabels: Record<PreVisual3DSettings["m"], string> = {
+  none: "None",
+  flown: "Flown",
+  absen: "Ground supported (Absen PL style)",
+  roe: "Ground supported (ROE style)",
+};
+
+// Builds a standalone copy of the public 3D viewer showing only the dark
+// preview, with the selected screen's Pixel Map baked into the front texture
+// and a draggable read-only info card. Orbit/zoom come from the viewer itself.
 export async function exportWall3dHtml(
   screen: Screen | null | undefined,
   settings: PreVisual3DSettings,
+  projectName: string | null,
   fileNameBase: string,
 ): Promise<void> {
   const response = await fetch("/led-wall-3d.html");
@@ -40,9 +68,51 @@ export async function exportWall3dHtml(
     .map(([id, value]) => `${JSON.stringify(id)}:${JSON.stringify(value)}`)
     .join(",");
 
-  const textureDataUrl = screen && settings.screenOn
-    ? paintPixelMapTexture(screen)?.canvas.toDataURL("image/png") ?? null
-    : null;
+  const tileWmm = settings.w ?? 0;
+  const tileHmm = settings.h ?? 0;
+  const columns = settings.c ?? 0;
+  const rows = settings.r ?? 0;
+  const halfExtra = settings.hn > 0 ? settings.hn * 0.5 : 0;
+  const totalWidthTiles = columns + (settings.half === "w" ? halfExtra : 0);
+  const totalHeightTiles = rows + (settings.half === "h" ? halfExtra : 0);
+  const totalWidthMm = columns * tileWmm + (settings.half === "w" ? halfExtra * tileWmm : 0);
+  const totalHeightMm = rows * tileHmm + (settings.half === "h" ? halfExtra * tileHmm : 0);
+
+  const textureDataUrl =
+    settings.screenOn && screen ? paintPixelMapTexture(screen)?.canvas.toDataURL("image/png") ?? null : null;
+  let pixelWidth = 0;
+  let pixelHeight = 0;
+  if (screen) {
+    const effectiveWidth =
+      screen.dimensions.screenWidth + (screen.leftHalfTile ? 1 : 0) + (screen.rightHalfTile ? 1 : 0);
+    const effectiveHeight =
+      screen.dimensions.screenHeight + (screen.topHalfTile ? 1 : 0) + (screen.bottomHalfTile ? 1 : 0);
+    pixelWidth = effectiveWidth * screen.dimensions.tileWidth;
+    pixelHeight = effectiveHeight * screen.dimensions.tileHeight;
+    if (textureDataUrl) {
+      const painted = paintPixelMapTexture(screen);
+      if (painted) {
+        pixelWidth = painted.totalGridPixelWidth;
+        pixelHeight = painted.totalGridPixelHeight;
+      }
+    }
+  }
+
+  const info = {
+    project: escapeHtml(projectName?.trim() || "Untitled project"),
+    screen: escapeHtml(screen?.name ?? "Screen"),
+    tiles: `${formatTiles(totalWidthTiles)} × ${formatTiles(totalHeightTiles)} tiles`,
+    pixels: pixelWidth > 0 ? `${pixelWidth} × ${pixelHeight} px` : "—",
+    metric:
+      totalWidthMm > 0 && totalHeightMm > 0
+        ? `${(totalWidthMm / 1000).toFixed(2)} × ${(totalHeightMm / 1000).toFixed(2)} m`
+        : "—",
+    imperial:
+      totalWidthMm > 0 && totalHeightMm > 0
+        ? `${feetInches(totalWidthMm)} × ${feetInches(totalHeightMm)}`
+        : "—",
+    mounting: mountingLabels[settings.m],
+  };
 
   // The injected code runs inside the viewer's own script scope, where the
   // control helper ($), texture canvas (cv), texture (tex), build and look
@@ -55,10 +125,33 @@ export async function exportWall3dHtml(
  var onEl=$('on');if(onEl)onEl.checked=${settings.screenOn ? "true" : "false"};
  build();
  look(${cameraVectors[settings.camera].join(",")});
+ var ui=document.getElementById('ui');if(ui)ui.style.display='none';
+ var style=document.createElement('style');
+ style.textContent='html,body{background:#080b10!important;color-scheme:dark}#view{background-color:#080b10!important;background-image:radial-gradient(circle,rgba(112,132,158,.22) 1px,transparent 1px)!important;background-size:24px 24px!important}';
+ document.head.appendChild(style);
 ${textureDataUrl ? `
  var img=new Image();
  img.onload=function(){cv.width=img.width;cv.height=img.height;cv.getContext('2d').drawImage(img,0,0);tex.needsUpdate=true;};
  img.src=${JSON.stringify(textureDataUrl)};` : ""}
+ var card=document.createElement('div');
+ card.style.cssText='position:fixed;top:16px;left:16px;z-index:9999;min-width:230px;max-width:300px;font:13px/1.45 system-ui,-apple-system,sans-serif;color:#e8edf5;background:rgba(13,18,26,.92);backdrop-filter:blur(8px);border:1px solid rgba(90,110,140,.35);border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.5);overflow:hidden;user-select:none';
+ card.innerHTML='<div id="mml-info-head" style="display:flex;align-items:center;gap:8px;padding:10px 14px;cursor:grab;background:rgba(255,255,255,.04);border-bottom:1px solid rgba(90,110,140,.25)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#8fa7c7" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg><span style="font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#8fa7c7">Wall details</span></div><div style="padding:12px 14px 14px"><div style="font-size:14px;font-weight:700;color:#f4f7fb">${info.project}</div><div style="font-size:12px;color:#9fb2cc;margin-top:1px">${info.screen}</div><div style="margin-top:10px;border-top:1px solid rgba(90,110,140,.2);padding-top:10px;display:grid;grid-template-columns:auto 1fr;gap:5px 14px;font-size:12px"><span style="color:#8fa7c7">Size (tiles)</span><span style="font-weight:600;text-align:right">${info.tiles}</span><span style="color:#8fa7c7">Resolution</span><span style="font-weight:600;text-align:right">${info.pixels}</span><span style="color:#8fa7c7">Metric</span><span style="font-weight:600;text-align:right">${info.metric}</span><span style="color:#8fa7c7">Imperial</span><span style="font-weight:600;text-align:right">${info.imperial}</span><span style="color:#8fa7c7">Rigging</span><span style="font-weight:600;text-align:right">${info.mounting}</span></div></div>';
+ document.body.appendChild(card);
+ var head=card.firstElementChild;
+ var dragging=false,sx=0,sy=0,ox=0,oy=0;
+ head.addEventListener('pointerdown',function(e){
+  if(e.button!==0)return;
+  dragging=true;sx=e.clientX;sy=e.clientY;
+  var r=card.getBoundingClientRect();ox=r.left;oy=r.top;
+  head.setPointerCapture(e.pointerId);head.style.cursor='grabbing';e.preventDefault();
+ });
+ head.addEventListener('pointermove',function(e){
+  if(!dragging)return;
+  var nx=Math.min(Math.max(8,ox+e.clientX-sx),innerWidth-card.offsetWidth-8);
+  var ny=Math.min(Math.max(8,oy+e.clientY-sy),innerHeight-card.offsetHeight-8);
+  card.style.left=nx+'px';card.style.top=ny+'px';
+ });
+ head.addEventListener('pointerup',function(){dragging=false;head.style.cursor='grab';});
 })();`;
 
   const html = source.replace(hook, hook + injection);

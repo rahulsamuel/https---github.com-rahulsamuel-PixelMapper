@@ -185,7 +185,12 @@ export function PreVisualBuilder() {
     if (exportingHtml) return;
     setExportingHtml(true);
     try {
-      await exportWall3dHtml(selectedScreen?.pixelMap ?? null, wallSettings, `pre-visual-3d-${selectedScreen?.name ?? "screen"}`);
+      await exportWall3dHtml(
+        selectedScreen?.pixelMap ?? null,
+        wallSettings,
+        activeProject?.projectName ?? null,
+        `pre-visual-3d-${selectedScreen?.name ?? "screen"}`,
+      );
       showFeedbackPrompt("grid_png");
     } catch {
       setNotice("Could not create the 3D HTML download. Please try again.");
