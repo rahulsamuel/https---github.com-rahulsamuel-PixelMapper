@@ -251,8 +251,29 @@ export function AvDesignerCanvas({ data, onChange, loading, projectPicker, messa
     }
   };
 
-  const onPointerUp = () => {
+  const commitDrag = useCallback(() => {
+    const drag = dragRef.current;
+    if (!drag || "view" in drag.obj) {
+      dragRef.current = null;
+      return;
+    }
+
+    const moved = drag.obj.x !== drag.x || drag.obj.y !== drag.y;
+    if (moved) {
+      const movedDevice = { ...drag.obj };
+      const nextDevs = data.devs.map((device) =>
+        device.id === movedDevice.id ? movedDevice : device
+      );
+      if (selRef.current?.dev?.id === movedDevice.id) {
+        selRef.current = { dev: movedDevice };
+      }
+      onChange({ ...data, devs: nextDevs });
+    }
     dragRef.current = null;
+  }, [data, onChange]);
+
+  const onPointerUp = () => {
+    commitDrag();
   };
 
   const onLabelInput = (value: string) => {
