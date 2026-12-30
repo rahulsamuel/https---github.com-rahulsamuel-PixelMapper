@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>LED wall 3D viewer</title>
+<meta name="claude:search" content="A 3D LED video wall visualizer. Enter the width, height and depth of one LED panel and the number of columns and rows, then drag to view the combined screen from any side. Shows total size, panel count and aspect ratio.">
+<style>
+:root{--bg:#e9edf2;--panel:#fff;--ink:#17212e;--line:#c5ced9;--accent:#1857c4;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#141b25;--panel:#1d2734;--ink:#e8edf5;--line:#39475a;--accent:#7fb0ff;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#141b25;--panel:#1d2734;--ink:#e8edf5;--line:#39475a;--accent:#7fb0ff;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:14px system-ui,sans-serif;display:flex;flex-direction:column}
+#view{flex:1;min-height:240px;touch-action:none;cursor:grab;overflow:hidden}
+#ui{background:var(--panel);border-top:1px solid var(--line);padding:12px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin-bottom:8px}
+label{display:flex;flex-direction:column;gap:3px;flex:1;min-width:80px}
+label.chk{flex-direction:row;align-items:center;flex:0;white-space:nowrap}
+input[type=number],select,button{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:7px;width:100%}
+button{width:auto;cursor:pointer}
+:focus-visible{outline:2px solid var(--accent)}
+#info{font-weight:600;color:var(--accent)}
+</style>
+</head>
+<body>
+<div id="view"></div>
+<div id="ui">
+ <div class="row">
+  <label>Full tile width (mm)<input id="w" type="number" value="500" min="10"></label>
+  <label>Full tile height (mm)<input id="h" type="number" value="500" min="10"></label>
+  <label>Depth (mm)<input id="d" type="number" value="80" min="5"></label>
+ </div>
+ <div class="row">
+  <label>Columns<input id="c" type="number" value="6" min="1" max="40"></label>
+  <label>Rows<input id="r" type="number" value="4" min="1" max="25"></label>
+  <label>Half tile type<select id="half"><option value="h">Half height (top rows)</option><option value="w">Half width (right columns)</option></select></label>
+  <label>Half rows or columns<input id="hn" type="number" value="0" min="0" max="10"></label>
+ </div>
+ <div class="row">
+  <label>Curve<select id="curve"><option value="concave">Concave</option><option value="convex">Convex</option></select></label>
+  <label>Angle between panels (°)<input id="a" type="number" value="0" min="0" max="15" step="0.5"></label>
+  <label>Mounting<select id="m"><option value="none">None</option><option value="flown" selected>Flown</option><option value="absen">Ground: Absen PL style</option><option value="roe">Ground: ROE style</option></select></label>
+ </div>
+ <div class="row">
+  <button data-v="0,0,1">Front</button><button data-v="1,0,0">Side</button><button data-v="0,0,-1">Back</button><button data-v="0,1,0.01">Top</button>
+  <label class="chk"><input id="seams" type="checkbox" checked>Seams</label>
+  <label class="chk"><input id="on" type="checkbox" checked>Screen on</label>
+ </div>
+ <div id="info" aria-live="polite"></div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+const $=id=>document.getElementById(id), view=$('view');
+const scene=new THREE.Scene(), cam=new THREE.PerspectiveCamera(40,1,.01,2000);
+const gl=new THREE.WebGLRenderer({antialias:true,alpha:true});
+gl.setPixelRatio(Math.min(devicePixelRatio,2));
+view.appendChild(gl.domElement);
+const ctl=new THREE.OrbitControls(cam,gl.domElement);
+scene.add(new THREE.HemisphereLight(0xffffff,0x334455,1));
+const sun=new THREE.DirectionalLight(0xffffff,.5);sun.position.set(3,5,-4);scene.add(sun);
+
+// One continuous test image, split across all panels
+const cv=document.createElement('canvas');cv.width=1024;cv.height=576;
+const x=cv.getContext('2d'),g=x.createLinearGradient(0,0,1024,576);
+['#0b2a8a','#8a1ea8','#f0524a','#ffc53d'].forEach((col,i)=>g.addColorStop(i/3,col));
+x.fillStyle=g;x.fillRect(0,0,1024,576);
+x.fillStyle='#fff';x.font='bold 110px system-ui,sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText('LED WALL',512,288);
+const tex=new THREE.CanvasTexture(cv);
+
+const lam=c=>new THREE.MeshLambertMaterial({color:c});
+const shell=lam(0x3b424c), dark=lam(0x161a20), metal=lam(0x8b96a5);
+const front=new THREE.MeshBasicMaterial({map:tex}), off=new THREE.MeshBasicMaterial({color:0x07080a});
+let wall=new THREE.Group(), size=1;
+
+const num=(id,min,max)=>Math.min(max,Math.max(min,+$(id).value||min));
+let seg=0;
+function box(w,h,d,m,px,py,pz){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d,seg&&w>seg*1.01?Math.ceil(w/seg*4):1),m);o.position.set(px,py,pz);wall.add(o);return o}
+
+const hoist=lam(0xe0a100), mid=new THREE.Vector3();
+function rod(a,b,r,m){
+ const p=new THREE.Vector3(...a), v=new THREE.Vector3(...b).sub(p), len=v.length();
+ const o=new THREE.Mesh(new THREE.CylinderGeometry(r,r,len,8,seg?Math.ceil(len/.1):1),m);
+ o.position.copy(p).addScaledVector(v,.5);
+ o.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),v.normalize());
+ wall.add(o);
+}
+const steel=new THREE.MeshPhongMaterial({color:0xc4ccd6,shininess:80}), black=new THREE.MeshPhongMaterial({color:0x22252a,shininess:15}), red=lam(0xc62828);
+function ring(r,tube,arc,m,x,y,z,ry){const o=new THREE.Mesh(new THREE.TorusGeometry(r,tube,8,16,arc),m);o.position.set(x,y,z);o.rotation.y=ry||0;wall.add(o);return o}
+// bow shackle: curved bow, two legs, screw pin with collar
+function shackle(x,y,turn){
+ const dx=turn?0:.026, dz=turn?.026:0, ry=turn?Math.PI/2:0;
+ ring(.026,.008,Math.PI,steel,x,y+.02,0,ry);
+ for(const s of [-1,1])rod([x+s*dx,y+.02,s*dz],[x+s*dx,y-.035,s*dz],.008,steel);
+ rod([x-dx*1.6,y-.035,-dz*1.6],[x+dx*1.6,y-.035,dz*1.6],.009,steel);
+ rod([x+dx*1.4,y-.035,dz*1.4],[x+dx*1.9,y-.035,dz*1.9],.015,red);
+}
+function turnbuckle(x,y0,y1){
+ const a=y0+.08, b=y1-.08;
+ ring(.022,.007,Math.PI*2,steel,x,y0+.022,0);ring(.022,.007,Math.PI*2,steel,x,y1-.022,0);
+ rod([x,y0+.04,0],[x,a+.02,0],.008,steel);rod([x,b-.02,0],[x,y1-.04,0],.008,steel);
+ for(const s of [-.022,.022])rod([x+s,a,0],[x+s,b,0],.007,steel);
+ for(const y of [a,b]){rod([x-.028,y,0],[x+.028,y,0],.012,steel);rod([x,y-.012,0],[x,y+.012,0],.016,steel)}
+}
+// GacFlex: black sleeved steel sling wrapped round the truss
+function gacflex(x,T){
+ const pts=[[T-.2,0],[T-.04,.14],[T,.18],[T+.29,.18],[T+.325,.14],[T+.325,-.14],[T+.29,-.18],[T,-.18],[T-.04,-.14]].map(p=>new THREE.Vector3(x,p[0],p[1]));
+ const curve=new THREE.CatmullRomCurve3(pts,true,'catmullrom',.1);
+ wall.add(new THREE.Mesh(new THREE.TubeGeometry(curve,90,.016,8,true),black));
+ rod([x,T-.19,0],[x,T-.13,.04],.022,red);
+}
+function pick(x,y,T){
+ box(.05,.05,.014,steel,x,y+.015,0);
+ shackle(x,y+.07,false);
+ turnbuckle(x,y+.1,y+.42);
+ shackle(x,y+.44,true);
+ ring(.028,.01,Math.PI*1.5,red,x,y+.51,0);
+ box(.05,.05,.04,black,x,y+.56,0);
+ const top=T-.27;
+ for(let c=y+.6,i=0;c<top;c+=.034,i++)ring(.014,.0045,Math.PI*2,steel,x,c,0,i%2?Math.PI/2:0).scale.y=1.6;
+ shackle(x,T-.23,false);
+ gacflex(x,T);
+}
+// 290 mm box truss in 2 m sections with coupler joints
+function truss(a,b,y){
+ const S=.29, z=S/2;
+ for(const dy of [0,S])for(const s of [-z,z]){
+  rod([a,y+dy,s],[b,y+dy,s],.025,steel);
+  for(let px=a;px<b;px+=2)rod([px-.02,y+dy,s],[px+.02,y+dy,s],.034,black);
+  rod([b-.04,y+dy,s],[b,y+dy,s],.034,black);
+ }
+ const n=Math.ceil((b-a)/S), L=(b-a)/n;
+ for(let i=0;i<=n;i++){
+  const p=a+i*L, q=p+L, u=i%2?S:0, v=S-u;
+  if(i===0||i===n)for(const s of [-z,z]){rod([p,y,s],[p,y+S,s],.012,steel);rod([p,y+u,-z],[p,y+u,z],.012,steel)}
+  if(i===n)break;
+  for(const s of [-z,z])rod([p,y+u,s],[q,y+v,s],.01,steel);
+  for(const dy of [0,S])rod([p,y+dy,i%2?z:-z],[q,y+dy,i%2?-z:z],.01,steel);
+ }
+}
+const frame=new THREE.MeshPhongMaterial({color:0x59616c,shininess:40});
+function ground(roe,X,Y,d,bw){
+ const C=X.length-1, R=Y.length-1, H=Y[R]-Y[0], mx=i=>(X[i]+X[i+1])/2;
+ const zf=-d/2-.1, zb=zf-.24, y0=-H/2-.08, floor=y0-.04;
+ const tail=roe?zb-.76:Math.min(d/2-.878,zb-.3), tall=Math.max(.5,Math.ceil((H-.25)*2)/2);
+ // one upright and outrigger per base stand, on the left column of a double
+ const cols=[];for(let i=0;i<C;i+=bw)cols.push(i);
+ // double-wide base stands, plus a single for an odd last column
+ for(const i of cols){
+  const end=X[Math.min(C,i+bw)], span=end-X[i], x=(X[i]+end)/2;
+  box(span-.012,.08,d/2-zf+.05,frame,x,-H/2-.04,(d/2+zf-.05)/2);
+  // two front levelling feet on each base stand
+  for(const s of [-.42,.42])foot(x+s*span,d/2-.03);
+ }
+ function foot(x,z){
+  rod([x,floor-.03,z],[x,y0,z],.012,steel);
+  rod([x,floor-.045,z],[x,floor-.03,z],.05,black);
+ }
+ // end ladder and outrigger on the rightmost column
+ const uprights=bw===1||C%2?cols:[...cols,C-1];
+ for(const i of uprights){
+  const x=mx(i);
+  if(roe){
+   // flat 1 m base truss
+   for(const s of [-.12,.12])box(.05,.05,zf-tail,frame,x+s,y0,(zf+tail)/2);
+   for(let z=zf-.05;z>tail;z-=.2)box(.24,.025,.035,frame,x,y0,z);
+  }else{
+   // outrigger
+   box(.07,.06,zf-tail,frame,x,y0,(zf+tail)/2);
+   box(.16,.07,.08,black,x,y0,zf);
+  }
+  // 1 m ladder sections, topped with a 0.5 m section where needed
+  for(const z of [zf,zb]){
+   box(.05,tall,.05,frame,x,y0+tall/2,z);
+   for(let m=1;m<tall;m++)box(.062,.05,.062,steel,x,y0+m,z);
+  }
+  for(let y=y0+.12;y<y0+tall;y+=.25)rod([x,y,zf],[x,y,zb],.014,frame);
+  // rear clamps / rear bridges, one per row
+  for(let j=0;j<R;j++){
+   const y=(Y[j]+Y[j+1])/2;if(y>y0+tall)break;
+   const gap=-d/2-zf;
+   box(.11,.12,.02,black,x,y,-d/2-.01);
+   if(roe)for(const s of [-.035,.035])rod([x+s,y,-d/2],[x+s,y,zf],.01,steel);
+   else box(.05,.05,gap,black,x,y,zf+gap/2);
+   box(.085,.07,.085,black,x,y,zf);
+   rod([x+.04,y,zf],[x+.09,y,zf],.008,steel);
+   rod([x+.09,y,zf],[x+.11,y,zf],.025,black);
+  }
+  // one foot on the outrigger, and the rear weight
+  foot(x,tail+.04);
+  box(.32,.1,.22,black,x,y0+.08,tail+.14);
+ }
+ // horizontal beams behind tall walls
+ if(H>2.5)for(let y=y0+1;y<y0+tall;y+=1)
+  rod([mx(0),y,zb-.04],[mx(uprights[uprights.length-1]),y,zb-.04],.025,steel);
+}
+// wrap the flat build round a horizontal curve, one straight facet per column
+function bend(X,w,step){
+ const C=X.length-1, A=[], J=[[0,0]];
+ for(let i=0;i<C;i++){
+  A[i]=(i-(C-1)/2)*step;
+  const s=X[i+1]-X[i];
+  J.push([J[i][0]+s*Math.cos(A[i]),J[i][1]+s*Math.sin(A[i])]);
+ }
+ const ox=J[C][0]/2, oz=J.reduce((s,p)=>s+p[1],0)/J.length;
+ function map(x,z){
+  const k=X.findIndex(e=>Math.abs(x-e)<.001);
+  let px,pz,a;
+  if(k>0&&k<C){[px,pz]=J[k];a=(A[k-1]+A[k])/2}
+  else{
+   let i=0;while(i<C-1&&x>=X[i+1])i++;
+   const u=x-X[i];
+   a=A[i];px=J[i][0]+u*Math.cos(a);pz=J[i][1]+u*Math.sin(a);
+  }
+  return[px-z*Math.sin(a)-ox,pz+z*Math.cos(a)-oz,a];
+ }
+ wall.children.forEach(o=>{
+  const g=o.geometry;o.updateMatrix();g.applyMatrix4(o.matrix);
+  o.position.set(0,0,0);o.rotation.set(0,0,0);o.scale.set(1,1,1);
+  g.computeBoundingBox();
+  const b=g.boundingBox;
+  if(b.max.x-b.min.x>w*1.01){
+   const p=g.attributes.position;
+   for(let i=0;i<p.count;i++){const n=map(p.getX(i),p.getZ(i));p.setXYZ(i,n[0],p.getY(i),n[1])}
+   g.computeVertexNormals();
+  }else{
+   const x=(b.min.x+b.max.x)/2, z=(b.min.z+b.max.z)/2, n=map(x,z);
+   g.translate(-x,0,-z);g.rotateY(-n[2]);g.translate(n[0],0,n[1]);
+  }
+  g.computeBoundingBox();g.computeBoundingSphere();
+ });
+}
+function build(){
+ wall.traverse(o=>o.geometry&&o.geometry.dispose());scene.remove(wall);wall=new THREE.Group();
+ const w=num('w',10,10000)/1000,h=num('h',10,10000)/1000,d=num('d',5,2000)/1000;
+ const half=$('half').value, hn=Math.round(num('hn',0,10));
+ const cw=Array(Math.round(num('c',1,40))).fill(w).concat(Array(half==='w'?hn:0).fill(w/2));
+ const rh=Array(Math.round(num('r',1,25))).fill(h).concat(Array(half==='h'?hn:0).fill(h/2));
+ const edges=a=>{let s=-a.reduce((p,v)=>p+v,0)/2;return[s,...a.map(v=>s+=v)]};
+ const X=edges(cw), Y=edges(rh), C=cw.length, R=rh.length, W=X[C]-X[0], H=Y[R]-Y[0];
+ const gap=$('seams').checked?Math.min(w,h)*.012:0;
+ const lim=Math.min(15,340/Math.max(1,C-1)), ang=($('curve').value==='convex'?-1:1)*Math.min(lim,Math.abs(+$('a').value||0)), step=ang*Math.PI/180;
+ seg=ang?w:0;
+ const screen=$('on').checked?front:off;
+ for(let i=0;i<C;i++)for(let j=0;j<R;j++){
+  const pw=cw[i],ph=rh[j],px=X[i]+pw/2,py=Y[j]+ph/2;
+  const p=box(pw-gap,ph-gap,d,[shell,shell,shell,shell,screen,dark],px,py,0);
+  const uv=p.geometry.attributes.uv;
+  for(let k=16;k<20;k++)uv.setXY(k,(X[i]-X[0]+uv.getX(k)*pw)/W,(Y[j]-Y[0]+uv.getY(k)*ph)/H);
+  // rear service cover and handle
+  box(pw*.6,ph*.6,d*.1,shell,px,py,-d*.55);
+  box(pw*.3,ph*.05,d*.15,metal,px,py+ph*.18,-d*.65);
+ }
+ const mount=$('m').value, bars=Math.ceil(C/(ang?1:2)), t=Math.max(.015,Math.min(w,h)*.04);
+ for(let n=0;n<bars;n++){
+  const bw=ang?1:2, a=X[n*bw], b=X[Math.min(C,n*bw+bw)], span=b-a, cx=(a+b)/2;
+  if(mount==='flown'){
+   box(span*.96,t*2,d*.8,black,cx,H/2+t,0);
+   pick(cx,H/2+t*2,H/2+t*2+Math.max(1.45,h*1.5));
+  }
+ }
+ if(mount==='flown'){
+  truss(-W/2-.3,W/2+.3,H/2+t*2+Math.max(1.45,h*1.5));
+ }
+ if(mount==='absen'||mount==='roe')ground(mount==='roe',X,Y,d,ang?1:2);
+ if(ang)bend(X,w,step);
+ scene.add(wall);
+ const bb=new THREE.Box3().setFromObject(wall);bb.getCenter(mid);
+ const next=bb.getSize(new THREE.Vector3()).length(), changed=Math.abs(next-size)>1e-6; size=next;
+ if(changed)look(.6,.25,1);
+ const f=n=>+n.toFixed(3);
+ $('info').textContent=`Total ${f(W)} × ${f(H)} × ${f(d)} m, ${C*R} panels, aspect ${(W/H).toFixed(2)}:1`+(ang?`. ${ang>0?'Concave':'Convex'}, radius ${f(w/2/Math.sin(Math.abs(step)/2))} m, end-to-end turn ${f(Math.abs(ang)*(C-1))}°`:'');
+}
+function look(a,b,c){
+ const half=Math.tan(cam.fov*Math.PI/360);
+ const dist=size/2/(half*Math.min(1,cam.aspect))*1.1;
+ cam.position.set(a,b,c).normalize().multiplyScalar(dist).add(mid);
+ cam.near=dist/100;cam.far=dist*20;cam.updateProjectionMatrix();
+ ctl.target.copy(mid);ctl.update();
+}
+function resize(){const w=view.clientWidth,h=view.clientHeight;gl.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix()}
+new ResizeObserver(resize).observe(view);
+// values passed by the host app, e.g. ?w=600&h=1200&c=8
+new URLSearchParams(location.search).forEach((v,k)=>{const e=$(k);if(e&&e.matches('input,select'))e.value=v});
+resize();build();
+document.querySelectorAll('input,select').forEach(i=>i.addEventListener('change',build));
+document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>look(...b.dataset.v.split(',').map(Number)));
+gl.setAnimationLoop(()=>gl.render(scene,cam));
+</script>
+</body>
+</html>
