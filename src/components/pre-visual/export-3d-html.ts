@@ -247,6 +247,7 @@ ${textureDataUrl ? `
     '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">',
     `<title>${escapeHtml(projectName?.trim() || "LED wall 3D preview")}</title>`,
     `<style>${css}</style>`,
+    '<style id="mml-export-first-paint">html,body{background:#080b10!important;color-scheme:dark}#view{background-color:#080b10!important;background-image:radial-gradient(circle,rgba(112,132,158,.22) 1px,transparent 1px)!important;background-size:24px 24px!important}#ui{display:none!important}</style>',
     "</head>",
     "<body>",
     markup,
