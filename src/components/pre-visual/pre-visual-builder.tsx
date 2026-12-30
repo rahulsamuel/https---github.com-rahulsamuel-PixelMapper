@@ -5,6 +5,7 @@ import { usePersistentState } from "@/hooks/use-persistent-state";
 import { ScreenPreview } from "./screen-preview";
 import PreVisualTab from "@/components/PreVisualTab";
 import { PreVisualControls } from "./pre-visual-controls";
+import { PreVisual3DControls, type PreVisual3DSettings } from "./pre-visual-3d-controls";
 import type { PreVisualScreenData, PreVisualSettings } from "./types";
 import { DEFAULT_SETTINGS } from "./types";
 import { supabase } from "@/lib/supabase/client";
@@ -163,17 +164,28 @@ export function PreVisualBuilder() {
 
   const selectedScreen = screens.find(s => s.id === settings.selectedScreenId) ?? screens[0] ?? null;
   const [showWall3d, setShowWall3d] = useState(true);
-  const wallProps = (() => {
-    if (!selectedScreen) return {};
-    const { tileWidthMm, tileHeightMm, tileDepthMm, screenWidthTiles, screenHeightTiles } = selectedScreen;
-    const props: { w?: number; h?: number; d?: number; c?: number; r?: number } = {};
-    if (tileWidthMm > 0) props.w = tileWidthMm;
-    if (tileHeightMm > 0) props.h = tileHeightMm;
-    if (tileDepthMm > 0) props.d = tileDepthMm;
-    if (screenWidthTiles > 0) props.c = screenWidthTiles;
-    if (screenHeightTiles > 0) props.r = screenHeightTiles;
-    return props;
-  })();
+  const [wallSettings, setWallSettings] = useState<PreVisual3DSettings>({
+    half: "h",
+    hn: 0,
+    curve: "concave",
+    a: 0,
+    m: "flown",
+    camera: "front",
+    seams: true,
+    screenOn: true,
+  });
+
+  useEffect(() => {
+    if (!selectedScreen) return;
+    setWallSettings((previous) => ({
+      ...previous,
+      w: selectedScreen.tileWidthMm > 0 ? selectedScreen.tileWidthMm : undefined,
+      h: selectedScreen.tileHeightMm > 0 ? selectedScreen.tileHeightMm : undefined,
+      d: selectedScreen.tileDepthMm > 0 ? selectedScreen.tileDepthMm : undefined,
+      c: selectedScreen.screenWidthTiles > 0 ? selectedScreen.screenWidthTiles : undefined,
+      r: selectedScreen.screenHeightTiles > 0 ? selectedScreen.screenHeightTiles : undefined,
+    }));
+  }, [selectedScreen?.id]);
 
   const handleExport = async () => {
     if (!exportRef.current) return;
@@ -300,12 +312,19 @@ export function PreVisualBuilder() {
         </div>
         <ScrollArea className="flex-1">
           <div className="p-4 space-y-4">
-            <PreVisualControls
-              settings={settings}
-              onChange={updateSettings}
-              onReset={handleResetView}
-              screens={screens.map(s => ({ id: s.id, name: s.name }))}
-            />
+            {showWall3d ? (
+              <PreVisual3DControls
+                settings={wallSettings}
+                onChange={(patch) => setWallSettings((previous) => ({ ...previous, ...patch }))}
+              />
+            ) : (
+              <PreVisualControls
+                settings={settings}
+                onChange={updateSettings}
+                onReset={handleResetView}
+                screens={screens.map(s => ({ id: s.id, name: s.name }))}
+              />
+            )}
           </div>
         </ScrollArea>
       </div>
@@ -349,7 +368,7 @@ export function PreVisualBuilder() {
           {loading ? (
             <div className="text-muted-foreground text-sm">Loading project data...</div>
           ) : selectedScreen && showWall3d ? (
-            <PreVisualTab {...wallProps} />
+            <PreVisualTab {...wallSettings} />
           ) : selectedScreen ? (
             <ScreenPreview screen={selectedScreen} settings={settings} />
           ) : (
