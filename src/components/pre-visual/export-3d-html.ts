@@ -39,6 +39,23 @@ const mountingLabels: Record<PreVisual3DSettings["m"], string> = {
 // Builds a standalone copy of the public 3D viewer showing only the dark
 // preview, with the selected screen's Pixel Map baked into the front texture
 // and a draggable read-only info card. Orbit/zoom come from the viewer itself.
+async function inlineViewerLibraries(source: string): Promise<string> {
+  const scriptPattern = /<script src="([^"]+)"><\/script>/g;
+  const matches = Array.from(source.matchAll(scriptPattern));
+  if (matches.length === 0) return source;
+
+  const inlineScripts = await Promise.all(matches.map(async ([tag, url]) => {
+    const response = await fetch(url);
+    if (!response.ok) throw new Error("Could not prepare the standalone 3D viewer.");
+    return { tag, content: await response.text() };
+  }));
+
+  return inlineScripts.reduce(
+    (html, { tag, content }) => html.replace(tag, `<script>${content}</script>`),
+    source,
+  );
+}
+
 export async function exportWall3dHtml(
   screen: Screen | null | undefined,
   settings: PreVisual3DSettings,
@@ -47,7 +64,7 @@ export async function exportWall3dHtml(
 ): Promise<void> {
   const response = await fetch("/led-wall-3d.html");
   if (!response.ok) throw new Error("Could not load the 3D viewer source.");
-  const source = await response.text();
+  const source = await inlineViewerLibraries(await response.text());
 
   const hook = "window.__mml3d={tex,cv,build,look};";
   if (!source.includes(hook)) throw new Error("Viewer source is missing its hook point.");
@@ -154,7 +171,12 @@ ${textureDataUrl ? `
  head.addEventListener('pointerup',function(){dragging=false;head.style.cursor='grab';});
 })();`;
 
-  const html = source.replace(hook, hook + injection);
+  const html = source
+    .replace(hook, hook + injection)
+    .replace(
+      "<title>LED wall 3D viewer</title>",
+      `<title>${escapeHtml(projectName?.trim() || "LED wall 3D preview")}</title>`,
+    );
 
   const blob = new Blob([html], { type: "text/html" });
   const url = URL.createObjectURL(blob);
