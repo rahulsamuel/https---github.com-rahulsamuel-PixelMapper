@@ -55,41 +55,45 @@ async function readDataUrl(path: string): Promise<string | null> {
   }
 }
 
-// The dev/preview server injects its own scripts into served files, and those
-// scripts contain unescaped script tags that corrupt the file when it is saved
-// and opened standalone. The injected block lives inside the viewer's own head,
-// so there is no clean document boundary to split on. Instead, anchor on the
-// viewer's unique hook line (the last verbatim copy is the real viewer's) and
-// rebuild a clean document from the real markup between it and the file end.
-function extractViewerDocument(source: string): string {
-  const hook = "window.__mml3d={tex,cv,build,look};";
-  const hookIndex = source.lastIndexOf(hook);
-  if (hookIndex === -1) return source;
-  const metaIndex = source.lastIndexOf('<meta charset="utf-8">', hookIndex);
-  if (metaIndex === -1) return source;
-  const htmlEnd = source.toLowerCase().lastIndexOf("</html>");
-  const body = htmlEnd === -1 ? source.slice(metaIndex) : source.slice(metaIndex, htmlEnd + "</html>".length);
-  return '<!doctype html><html lang="en"><head>' + body;
+const HOOK = "window.__mml3d={tex,cv,build,look};";
+
+// The dev/preview server injects its own scripts into the viewer file it serves,
+// and those scripts contain unescaped script tags that corrupt the file when it
+// is saved and opened standalone — there is no clean document boundary to scrub
+// on. Instead, rebuild the standalone page from the viewer's own clean pieces:
+// its stylesheet, its body markup, its application script (located by the unique
+// host hook it ends with), and the 3D libraries fetched fresh from their CDNs.
+function extractViewerPieces(source: string): { css: string; markup: string; appScript: string } {
+  const styles = Array.from(source.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g), (m) => m[1]);
+  const css = styles.find((block) => block.includes(":root{--bg")) ?? styles[0];
+  const viewStart = source.indexOf('<div id="view"');
+  const uiStart = source.indexOf('<div id="ui"', viewStart);
+  const markupEnd = uiStart === -1 ? -1 : source.indexOf("<script", uiStart);
+  const hookIndex = source.lastIndexOf(HOOK);
+  const scriptStart = hookIndex === -1 ? -1 : source.lastIndexOf("<script", hookIndex);
+  const scriptEnd = hookIndex === -1 ? -1 : source.indexOf("</script>", hookIndex);
+  if (!css || viewStart === -1 || uiStart === -1 || markupEnd === -1 || scriptStart === -1 || scriptEnd === -1) {
+    throw new Error("Could not read the 3D viewer source.");
+  }
+  return {
+    css,
+    markup: source.slice(viewStart, markupEnd),
+    appScript: source
+      .slice(source.indexOf(">", scriptStart) + 1, scriptEnd)
+      .replace(/<\/script/gi, "<\\/script"),
+  };
 }
 
-async function inlineViewerLibraries(source: string): Promise<string> {
-  const scriptPattern = /<script src="([^"]+)"><\/script>/g;
-  const matches = Array.from(source.matchAll(scriptPattern));
-  if (matches.length === 0) return source;
-
-  const inlineScripts = await Promise.all(matches.map(async ([tag, url]) => {
-    const response = await fetch(url);
-    if (!response.ok) throw new Error("Could not prepare the standalone 3D viewer.");
-    return { tag, content: await response.text() };
-  }));
-
-  return inlineScripts.reduce(
-    (html, { tag, content }) => {
-      const safeContent = content.replace(/<\/script/gi, "<\\/script");
-      return html.replace(tag, `<script>${safeContent}</script>`);
-    },
-    source,
+async function fetchViewerLibraries(source: string): Promise<string> {
+  const urls = Array.from(source.matchAll(/<script src="(https?:\/\/([^"]+))"><\/script>/g), (m) => m[1]);
+  const contents = await Promise.all(
+    urls.map(async (url) => {
+      const response = await fetch(url);
+      if (!response.ok) throw new Error("Could not prepare the standalone 3D viewer.");
+      return (await response.text()).replace(/<\/script/gi, "<\\/script");
+    }),
   );
+  return contents.map((content) => `<script>${content}</script>`).join("\n");
 }
 
 export async function exportWall3dHtml(
@@ -100,10 +104,9 @@ export async function exportWall3dHtml(
 ): Promise<void> {
   const response = await fetch("/led-wall-3d.html");
   if (!response.ok) throw new Error("Could not load the 3D viewer source.");
-  const source = await inlineViewerLibraries(extractViewerDocument(await response.text()));
-
-  const hook = "window.__mml3d={tex,cv,build,look};";
-  if (!source.includes(hook)) throw new Error("Viewer source is missing its hook point.");
+  const source = await response.text();
+  const { css, markup, appScript } = extractViewerPieces(source);
+  const libraries = await fetchViewerLibraries(source);
 
   const values: Record<string, string> = {};
   if (settings.w !== undefined) values.w = String(settings.w);
@@ -212,12 +215,22 @@ ${textureDataUrl ? `
  head.addEventListener('pointerup',function(){dragging=false;head.style.cursor='grab';});
 })();`;
 
-  const html = source
-    .replace(hook, hook + injection)
-    .replace(
-      "<title>LED wall 3D viewer</title>",
-      `<title>${escapeHtml(projectName?.trim() || "LED wall 3D preview")}</title>`,
-    );
+  const html = [
+    "<!doctype html>",
+    '<html lang="en">',
+    "<head>",
+    '<meta charset="utf-8">',
+    '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">',
+    `<title>${escapeHtml(projectName?.trim() || "LED wall 3D preview")}</title>`,
+    `<style>${css}</style>`,
+    "</head>",
+    "<body>",
+    markup,
+    libraries,
+    `<script id="app">${appScript}${injection}</script>`,
+    "</body>",
+    "</html>",
+  ].join("\n");
 
   const blob = new Blob([html], { type: "text/html" });
   const url = URL.createObjectURL(blob);
