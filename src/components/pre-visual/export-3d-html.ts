@@ -55,6 +55,17 @@ async function readDataUrl(path: string): Promise<string | null> {
   }
 }
 
+// The dev/preview server wraps served files with its own injector markup, so the
+// fetched text can contain more than one HTML document. Keep only the real
+// viewer document — identified by its hook line — so the export stays standalone.
+function extractViewerDocument(source: string): string {
+  const hook = "window.__mml3d={tex,cv,build,look};";
+  const trimmed = source.trim();
+  if (/^<!doctype html>/i.test(trimmed) && trimmed.includes(hook)) return trimmed;
+  const documents = source.match(/<!doctype html>[\s\S]*?<\/html>/gi) ?? [];
+  return documents.find((doc) => doc.includes(hook)) ?? documents[documents.length - 1] ?? source;
+}
+
 async function inlineViewerLibraries(source: string): Promise<string> {
   const scriptPattern = /<script src="([^"]+)"><\/script>/g;
   const matches = Array.from(source.matchAll(scriptPattern));
@@ -83,7 +94,7 @@ export async function exportWall3dHtml(
 ): Promise<void> {
   const response = await fetch("/led-wall-3d.html");
   if (!response.ok) throw new Error("Could not load the 3D viewer source.");
-  const source = await inlineViewerLibraries(await response.text());
+  const source = await inlineViewerLibraries(extractViewerDocument(await response.text()));
 
   const hook = "window.__mml3d={tex,cv,build,look};";
   if (!source.includes(hook)) throw new Error("Viewer source is missing its hook point.");
