@@ -112,6 +112,8 @@ export function PreVisualBuilder() {
   const [saveError, setSaveError] = useState<string | null>(null);
   const [mismatchOpen, setMismatchOpen] = useState(false);
   const requestedProjectRef = useRef<string | null>(null);
+  const projectScreenSourceRef = useRef<Screen[]>([]);
+  const hasSavedPreVisualRef = useRef(false);
 
   const currentSnapshot = JSON.stringify({ settings, screens });
   const hasUnsavedChanges = activeProjectId !== null && savedSnapshot !== currentSnapshot;
@@ -126,6 +128,7 @@ export function PreVisualBuilder() {
         if (raw) {
           const data = JSON.parse(raw);
           if (data.screens && data.screens.length > 0) {
+            projectScreenSourceRef.current = data.screens as Screen[];
             const mapped = data.screens.map((s: Screen) => buildScreenData(s, []));
             setScreens(mapped);
             setSettings(prev => ({ ...prev, selectedScreenId: mapped[0]?.id ?? null }));
@@ -148,17 +151,9 @@ export function PreVisualBuilder() {
             productImageUrl: p.product_image_url as string | null,
           }));
           setProducts(mapped);
-          // Rebuild screens with product data
-          try {
-            const raw = localStorage.getItem("pixel-mapper-autosave");
-            if (raw) {
-              const data2 = JSON.parse(raw);
-              if (data2.screens && data2.screens.length > 0) {
-                const mapped2 = data2.screens.map((s: Screen) => buildScreenData(s, mapped));
-                setScreens(mapped2);
-              }
-            }
-          } catch { /* ignore */ }
+          if (!hasSavedPreVisualRef.current && projectScreenSourceRef.current.length > 0) {
+            setScreens(projectScreenSourceRef.current.map((screen) => buildScreenData(screen, mapped)));
+          }
         }
       } catch { /* ignore */ }
 
@@ -201,7 +196,7 @@ export function PreVisualBuilder() {
     setSettings(prev => ({ ...prev, ...patch }));
   };
 
-  const loadProject = async (projectId: string) => {
+  const loadProject = async (projectId: string, projectScreens?: Screen[]) => {
     setSaveError(null);
     setNotice(null);
     const { data, error } = await loadPreVisualSave(projectId);
@@ -211,12 +206,22 @@ export function PreVisualBuilder() {
       return;
     }
     if (data && data.settings && typeof data.settings === "object") {
+      hasSavedPreVisualRef.current = true;
       const loaded = { settings: data.settings as PreVisualSettings, screens: data.screens as PreVisualScreenData[] };
       setSettings(loaded.settings);
       setScreens(loaded.screens);
       setSavedSnapshot(JSON.stringify(loaded));
     } else {
-      setSavedSnapshot(currentSnapshot);
+      hasSavedPreVisualRef.current = false;
+      const sourceScreens = projectScreens ?? activeProject?.projectData.screens ?? [];
+      projectScreenSourceRef.current = sourceScreens;
+      const mappedScreens = sourceScreens.map((screen) => buildScreenData(screen, products));
+      setScreens(mappedScreens);
+      setSettings((previous) => ({
+        ...previous,
+        selectedScreenId: mappedScreens[0]?.id ?? null,
+      }));
+      setSavedSnapshot(JSON.stringify({ settings, screens: mappedScreens }));
       setNotice("This project has no saved pre-visual setup yet. Save to keep this view with it.");
     }
   };
@@ -227,7 +232,7 @@ export function PreVisualBuilder() {
     setNotice(null);
     setSaveError(null);
     const project = await selectProject(projectId);
-    if (projectId && project) loadProject(projectId);
+    if (projectId && project) loadProject(projectId, project.projectData.screens);
   };
 
   const restoredRef = useRef(false);
@@ -235,7 +240,7 @@ export function PreVisualBuilder() {
     if (loading || restoredRef.current || !activeProjectId) return;
     restoredRef.current = true;
     requestedProjectRef.current = activeProjectId;
-    loadProject(activeProjectId);
+    loadProject(activeProjectId, activeProject?.projectData.screens);
   });
 
   const handleSave = () => trackSave(async () => {
