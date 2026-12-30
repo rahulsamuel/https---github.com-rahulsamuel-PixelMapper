@@ -9,8 +9,7 @@ export type DeviceType =
   | "converter"
   | "custom";
 
-export type DeviceCategory =
-  | "processor"
+export type DeviceCategory =| "processor"
   | "media-server"
   | "led-screen"
   | "power"
@@ -69,18 +68,10 @@ export interface SignalFlowConnection {
   toPortId: string;
   cableType: string;
   label: string;
-  bends?: { x: number; y: number }[];
   lineStyle?: CableLineStyle;
 }
 
 export type CableLineStyle = "solid" | "dashed";
-
-export const DEFAULT_CABLE_LINE_STYLE: CableLineStyle = "solid";
-
-export const CABLE_LINE_STYLE_OPTIONS: { value: CableLineStyle; label: string }[] = [
-  { value: "solid", label: "Continuous" },
-  { value: "dashed", label: "Dashed" },
-];
 
 export interface CableType {
   id: string;
@@ -88,15 +79,10 @@ export interface CableType {
   color: string;
 }
 
-export type CableStyle = "curved" | "rounded-elbow";
-
-export const DEFAULT_CABLE_STYLE: CableStyle = "rounded-elbow";
-
 export interface SignalFlowData {
   devices: SignalFlowDevice[];
   connections: SignalFlowConnection[];
   cableTypes: CableType[];
-  cableStyle?: CableStyle;
 }
 
 export const DEFAULT_CABLE_TYPES: CableType[] = [

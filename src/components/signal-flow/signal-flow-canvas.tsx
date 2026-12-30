@@ -9,12 +9,8 @@ import {
   CATEGORY_INFO,
   PRESET_CATEGORY_MAP,
   CABLE_TYPE_NAMES,
-  CABLE_LINE_STYLE_OPTIONS,
-  DEFAULT_CABLE_LINE_STYLE,
   checkPortCompatibility,
   customDevicePreset,
-  DEFAULT_CABLE_STYLE,
-  type CableStyle,
   type SignalFlowDevice,
   type SignalFlowConnection,
   type SignalFlowData,
@@ -24,15 +20,8 @@ import {
   type PortDirection,
   type SignalFlowPort,
 } from "@/lib/signal-flow-types";
-import {
-  buildCablePath,
-  CABLE_STYLE_OPTIONS,
-  routeCables,
-  type CableRouteInput,
-  type RouteEndpoint,
-  type RoutePoint,
-  type RoutedCable,
-} from "@/lib/signal-flow-routing";
+import { buildSignalFlowAvLayout, type SignalFlowAvRoute } from "@/lib/signal-flow-av-layout";
+import type { LayoutState } from "@/lib/av-designer/engine";
 import { useAuth } from "@/contexts/auth-context";
 import {
   ChevronDown,
@@ -125,10 +114,15 @@ function freeSpotDevice(
   return { x, y };
 }
 
+const SIGNAL_FLOW_DEVICE_WIDTH = 140;
 const PORT_RADIUS = 5;
-const PORT_SPACING_Y = 22;
-const PORT_START_Y = 36;
-const DEVICE_HEADER_HEIGHT = 34;
+const PORT_SPACING_Y = 20;
+
+function visualDeviceHeight(device: { ports: SignalFlowPort[] }): number {
+  const inputCount = device.ports.filter((port) => port.direction === "input").length;
+  const outputCount = device.ports.filter((port) => port.direction === "output").length;
+  return 34 + Math.max(inputCount, outputCount) * PORT_SPACING_Y;
+}
 
 function getAllPortPositions(device: SignalFlowDevice) {
   const inputs = device.ports.filter((p) => p.direction === "input");
@@ -137,23 +131,14 @@ function getAllPortPositions(device: SignalFlowDevice) {
     inputs: inputs.map((p, i) => ({
       port: p,
       x: device.x,
-      y: device.y + DEVICE_HEADER_HEIGHT + PORT_START_Y + i * PORT_SPACING_Y,
+      y: device.y + 40 + i * PORT_SPACING_Y,
     })),
     outputs: outputs.map((p, i) => ({
       port: p,
-      x: device.x + device.width,
-      y: device.y + DEVICE_HEADER_HEIGHT + PORT_START_Y + i * PORT_SPACING_Y,
+      x: device.x + SIGNAL_FLOW_DEVICE_WIDTH,
+      y: device.y + 40 + i * PORT_SPACING_Y,
     })),
   };
-}
-
-function resolveEndpoint(device: SignalFlowDevice, portId: string): RouteEndpoint | null {
-  const positions = getAllPortPositions(device);
-  const inputPos = positions.inputs.find((p) => p.port.id === portId);
-  if (inputPos) return { point: { x: inputPos.x, y: inputPos.y }, side: -1 };
-  const outputPos = positions.outputs.find((p) => p.port.id === portId);
-  if (outputPos) return { point: { x: outputPos.x, y: outputPos.y }, side: 1 };
-  return null;
 }
 
 interface SidebarItem {
@@ -186,77 +171,6 @@ const CATEGORY_ORDER: DeviceCategory[] = [
   "other",
 ];
 
-const BEND_GRID = 8;
-
-function snapBendPoint(x: number, y: number) {
-  return { x: Math.round(x / BEND_GRID) * BEND_GRID, y: Math.round(y / BEND_GRID) * BEND_GRID };
-}
-
-function distanceToSegment(p: { x: number; y: number }, a: { x: number; y: number }, b: { x: number; y: number }) {
-  const dx = b.x - a.x;
-  const dy = b.y - a.y;
-  const lengthSq = dx * dx + dy * dy;
-  const t = lengthSq === 0 ? 0 : Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / lengthSq));
-  return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
-}
-
-function nearestSegmentIndex(anchors: { x: number; y: number }[], p: { x: number; y: number }) {
-  let best = 0;
-  let bestDistance = Infinity;
-  for (let i = 0; i < anchors.length - 1; i++) {
-    const d = distanceToSegment(p, anchors[i], anchors[i + 1]);
-    if (d < bestDistance) {
-      bestDistance = d;
-      best = i;
-    }
-  }
-  return best;
-}
-
-function offsetPoint(p: RoutePoint, towards: RoutePoint, offset: number): RoutePoint {
-  const dx = towards.x - p.x;
-  const dy = towards.y - p.y;
-  const length = Math.hypot(dx, dy) || 1;
-  return { x: p.x + (dx / length) * offset, y: p.y + (dy / length) * offset };
-}
-
-const CABLE_LABEL_OFFSET = 30;
-const CABLE_LABEL_HEIGHT = 18;
-
-function getCableLabelWidth(label: string): number {
-  return Math.max(30, label.length * 6.6 + 12);
-}
-
-function cableLabelPosition(
-  endpoints: { from: RouteEndpoint; to: RouteEndpoint },
-  bends: RoutePoint[] | undefined
-): RoutePoint {
-  const anchors = [endpoints.from.point, ...(bends ?? []), endpoints.to.point];
-  const lengths = anchors.slice(1).map((point, index) => Math.hypot(point.x - anchors[index].x, point.y - anchors[index].y));
-  const halfway = lengths.reduce((sum, length) => sum + length, 0) / 2;
-  let remaining = halfway;
-  for (let index = 1; index < anchors.length; index++) {
-    const start = anchors[index - 1];
-    const end = anchors[index];
-    const segmentLength = lengths[index - 1];
-    if (remaining <= segmentLength) {
-      return offsetPoint(start, end, Math.max(0, remaining - CABLE_LABEL_OFFSET / 2));
-    }
-    remaining -= segmentLength;
-  }
-  return anchors[anchors.length - 1];
-}
-
-function resolveConnectionEndpoints(conn: SignalFlowConnection, devices: SignalFlowDevice[]) {
-  const fromDevice = devices.find((d) => d.id === conn.fromDeviceId);
-  const toDevice = devices.find((d) => d.id === conn.toDeviceId);
-  if (!fromDevice || !toDevice) return null;
-  const from = resolveEndpoint(fromDevice, conn.fromPortId);
-  const to = resolveEndpoint(toDevice, conn.toPortId);
-  if (!from || !to) return null;
-  return { from, to };
-}
-
 export function SignalFlowCanvas({ data, onChange, exportRef, projectPicker, loading }: SignalFlowCanvasProps) {
   const canvasRef = useRef<HTMLDivElement>(null);
   const [selectedDeviceId, setSelectedDeviceId] = useState<string | null>(null);
@@ -271,8 +185,6 @@ export function SignalFlowCanvas({ data, onChange, exportRef, projectPicker, loa
   } | null>(null);
   const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
   const [selectedConnectionId, setSelectedConnectionId] = useState<string | null>(null);
-  const [draggingBend, setDraggingBend] = useState<{ connectionId: string; index: number } | null>(null);
-  const [selectedBendIndex, setSelectedBendIndex] = useState<number | null>(null);
   const [collapsedCategories, setCollapsedCategories] = useState<Set<string>>(new Set());
   const [dbDevices, setDbDevices] = useState<SidebarItem[]>([]);
   const [dbCategories, setDbCategories] = useState<SidebarCategory[]>([]);
@@ -282,26 +194,16 @@ export function SignalFlowCanvas({ data, onChange, exportRef, projectPicker, loa
   const [zoom, setZoom] = useState(1);
   const [panelClosed, setPanelClosed] = useState(false);
   const { isAdmin } = useAuth();
+  const avLayoutState = useRef<LayoutState>({ saved: new Map() });
 
   const zoomIn = () => setZoom((z) => Math.min(z + 0.1, 2.5));
   const zoomOut = () => setZoom((z) => Math.max(z - 0.1, 0.3));
   const zoomReset = () => setZoom(1);
 
-  const cableStyle = data.cableStyle ?? DEFAULT_CABLE_STYLE;
-  const setCableStyle = (style: CableStyle) => {
-    update((prev) => ({ ...prev, cableStyle: style }));
-  };
-
-  const cableRoutes = useMemo(() => {
-    const inputs: CableRouteInput[] = [];
-    for (const conn of data.connections) {
-      const endpoints = resolveConnectionEndpoints(conn, data.devices);
-      if (!endpoints) continue;
-      inputs.push({ id: conn.id, ...endpoints, bends: conn.bends });
-    }
-    const obstacles = data.devices.map((d) => ({ x: d.x, y: d.y, width: d.width, height: d.height }));
-    return routeCables(inputs, obstacles, cableStyle);
-  }, [data.devices, data.connections, cableStyle]);
+  const avLayout = useMemo(
+    () => buildSignalFlowAvLayout(data, avLayoutState.current),
+    [data.devices, data.connections, data.cableTypes]
+  );
 
   // Load signal flow devices from database
   useEffect(() => {
@@ -406,9 +308,14 @@ export function SignalFlowCanvas({ data, onChange, exportRef, projectPicker, loa
       const scrollTop = canvasRef.current.scrollTop;
       const visibleCenterX = scrollLeft + rect.width / 2;
       const visibleCenterY = scrollTop + rect.height / 2;
-      const x = visibleCenterX - preset.width / 2;
-      const y = visibleCenterY - preset.height / 2;
-      const spot = freeSpotDevice("new", Math.max(0, x), Math.max(0, y), preset.width, preset.height, data.devices);
+      const visualWidth = SIGNAL_FLOW_DEVICE_WIDTH;
+      const visualHeight = 34 + Math.max(
+        preset.ports.filter((p) => p.direction === "input").length,
+        preset.ports.filter((p) => p.direction === "output").length
+      ) * PORT_SPACING_Y;
+      const x = visibleCenterX - visualWidth / 2;
+      const y = visibleCenterY - visualHeight / 2;
+      const spot = freeSpotDevice("new", Math.max(0, x), Math.max(0, y), visualWidth, visualHeight, data.devices);
       const newDevice = createDeviceFromPreset(preset, spot.x, spot.y);
       update((prev) => ({ ...prev, devices: [...prev.devices, newDevice] }));
       setSelectedDeviceId(newDevice.id);
@@ -429,7 +336,7 @@ export function SignalFlowCanvas({ data, onChange, exportRef, projectPicker, loa
       if (!device) return;
       const rawX = Math.max(0, e.clientX - rect.left - dragOffset.x);
       const rawY = Math.max(0, e.clientY - rect.top - dragOffset.y);
-      const spot = freeSpotDevice(draggingDevice, rawX, rawY, device.width, device.height, data.devices);
+      const spot = freeSpotDevice(draggingDevice, rawX, rawY, SIGNAL_FLOW_DEVICE_WIDTH, visualDeviceHeight(device), data.devices);
       if (origin && (spot.x !== origin.x || spot.y !== origin.y)) moved = true;
       update((prev) => ({
         ...prev,
@@ -442,7 +349,6 @@ export function SignalFlowCanvas({ data, onChange, exportRef, projectPicker, loa
       if (moved) {
         setSelectedDeviceId(null);
         setSelectedConnectionId(null);
-        setSelectedBendIndex(null);
       }
     };
     window.addEventListener("mousemove", handleMove);
@@ -452,35 +358,6 @@ export function SignalFlowCanvas({ data, onChange, exportRef, projectPicker, loa
       window.removeEventListener("mouseup", handleUp);
     };
   }, [draggingDevice, dragOffset, data.devices, update]);
-
-  // Drag a bend point to reshape the cable route
-  useEffect(() => {
-    if (!draggingBend) return;
-    const { connectionId, index } = draggingBend;
-    const handleMove = (e: globalThis.MouseEvent) => {
-      if (!canvasRef.current) return;
-      const rect = canvasRef.current.getBoundingClientRect();
-      const point = snapBendPoint(
-        (e.clientX - rect.left + canvasRef.current.scrollLeft) / zoom,
-        (e.clientY - rect.top + canvasRef.current.scrollTop) / zoom
-      );
-      update((prev) => ({
-        ...prev,
-        connections: prev.connections.map((c) =>
-          c.id === connectionId && c.bends
-            ? { ...c, bends: c.bends.map((b, i) => (i === index ? point : b)) }
-            : c
-        ),
-      }));
-    };
-    const handleUp = () => setDraggingBend(null);
-    window.addEventListener("mousemove", handleMove);
-    window.addEventListener("mouseup", handleUp);
-    return () => {
-      window.removeEventListener("mousemove", handleMove);
-      window.removeEventListener("mouseup", handleUp);
-    };
-  }, [draggingBend, zoom, update]);
 
   // Track mouse for cable drawing
   useEffect(() => {
@@ -500,7 +377,6 @@ export function SignalFlowCanvas({ data, onChange, exportRef, projectPicker, loa
     if (connectingFrom) return;
     setSelectedDeviceId(null);
     setSelectedConnectionId(null);
-    setSelectedBendIndex(null);
   };
 
   const handleCanvasClick = (e: MouseEvent) => {
@@ -591,50 +467,7 @@ export function SignalFlowCanvas({ data, onChange, exportRef, projectPicker, loa
     setPanelClosed(false);
   };
 
-  const handleConnectionDoubleClick = (e: MouseEvent, conn: SignalFlowConnection) => {
-    e.stopPropagation();
-    setSelectedConnectionId(conn.id);
-    setSelectedDeviceId(null);
-    setPanelClosed(false);
-    const endpoints = resolveConnectionEndpoints(conn, data.devices);
-    if (!endpoints || !canvasRef.current) return;
-    const rect = canvasRef.current.getBoundingClientRect();
-    const point = snapBendPoint(
-      (e.clientX - rect.left + canvasRef.current.scrollLeft) / zoom,
-      (e.clientY - rect.top + canvasRef.current.scrollTop) / zoom
-    );
-    const bends = conn.bends ?? [];
-    const index = nearestSegmentIndex([endpoints.from.point, ...bends, endpoints.to.point], point);
-    const nextBends = [...bends.slice(0, index), point, ...bends.slice(index)];
-    update((prev) => ({
-      ...prev,
-      connections: prev.connections.map((c) => (c.id === conn.id ? { ...c, bends: nextBends } : c)),
-    }));
-    setDraggingBend({ connectionId: conn.id, index });
-    setSelectedBendIndex(index);
-  };
-
-  const handleBendMouseDown = (e: MouseEvent, connectionId: string, index: number) => {
-    e.stopPropagation();
-    setSelectedBendIndex(index);
-    setDraggingBend({ connectionId, index });
-  };
-
-  const removeBend = (connectionId: string, index: number) => {
-    update((prev) => ({
-      ...prev,
-      connections: prev.connections.map((c) =>
-        c.id === connectionId && c.bends ? { ...c, bends: c.bends.filter((_, i) => i !== index) } : c
-      ),
-    }));
-  };
-
   const deleteSelected = () => {
-    if (selectedConnectionId && selectedBendIndex !== null) {
-      removeBend(selectedConnectionId, selectedBendIndex);
-      setSelectedBendIndex(null);
-      return;
-    }
     if (selectedDeviceId) {
       update((prev) => ({
         ...prev,
@@ -669,7 +502,7 @@ export function SignalFlowCanvas({ data, onChange, exportRef, projectPicker, loa
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [selectedDeviceId, selectedConnectionId, selectedBendIndex, deleteSelected]);
+  }, [selectedDeviceId, selectedConnectionId, deleteSelected]);
 
   const renameDevice = (deviceId: string, name: string) => {
     update((prev) => ({
@@ -820,8 +653,8 @@ export function SignalFlowCanvas({ data, onChange, exportRef, projectPicker, loa
           {/* SVG layer for connections */}
           <svg className="absolute inset-0 w-full h-full pointer-events-none" style={{ overflow: "visible" }}>
             {data.connections.map((conn) => {
-              const path = cableRoutes.get(conn.id);
-              if (!path) return null;
+              const avRoute = avLayout.routes.get(conn.id);
+              if (!avRoute) return null;
               const color = getCableColor(conn.cableType);
               const isSelected = conn.id === selectedConnectionId;
               return (
@@ -829,37 +662,22 @@ export function SignalFlowCanvas({ data, onChange, exportRef, projectPicker, loa
                   key={conn.id}
                   className="pointer-events-auto cursor-pointer"
                   onMouseDown={(e) => handleConnectionMouseDown(e, conn)}
-                  onDoubleClick={(e) => handleConnectionDoubleClick(e, conn)}
                 >
-                  <path d={path.d} fill="none" stroke="transparent" strokeWidth={16} />
+                  <path d={avRoute.d} fill="none" stroke="transparent" strokeWidth={16} />
                   <path
-                    d={path.d}
+                    d={avRoute.d}
                     fill="none"
                     stroke={color}
                     strokeWidth={isSelected ? 3 : 2}
                     strokeDasharray={conn.lineStyle === "dashed" ? "10 6" : undefined}
                     opacity={isSelected ? 1 : 0.8}
                   />
-                  {isSelected &&
-                    (conn.bends ?? []).map((bend, index) => (
-                      <circle
-                        key={index}
-                        cx={bend.x}
-                        cy={bend.y}
-                        r={5}
-                        fill={selectedBendIndex === index ? color : "white"}
-                        stroke={color}
-                        strokeWidth={2}
-                        className="pointer-events-auto cursor-move"
-                        onMouseDown={(e) => handleBendMouseDown(e, conn.id, index)}
-                      />
-                    ))}
                 </g>
               );
             })}
             {connectingFrom && (
               <path
-                d={buildCablePath(connectingFrom, mousePos, cableStyle).d}
+                d={`M ${connectingFrom.x} ${connectingFrom.y} L ${mousePos.x} ${mousePos.y}`}
                 fill="none"
                 stroke="#94a3b8"
                 strokeWidth={2}
@@ -872,6 +690,7 @@ export function SignalFlowCanvas({ data, onChange, exportRef, projectPicker, loa
           {/* Device blocks */}
           {data.devices.map((device) => {
             const positions = getAllPortPositions(device);
+            const visualHeight = visualDeviceHeight(device);
             const isSelected = device.id === selectedDeviceId;
             return (
               <div
@@ -884,8 +703,8 @@ export function SignalFlowCanvas({ data, onChange, exportRef, projectPicker, loa
                 style={{
                   left: device.x,
                   top: device.y,
-                  width: device.width,
-                  height: device.height,
+                  width: SIGNAL_FLOW_DEVICE_WIDTH,
+                  height: visualHeight,
                   backgroundColor: device.color,
                   cursor: draggingDevice === device.id ? "grabbing" : "grab",
                 }}
@@ -906,11 +725,11 @@ export function SignalFlowCanvas({ data, onChange, exportRef, projectPicker, loa
                   <span className="max-w-[52px] truncate text-[9px] text-white/50 uppercase tracking-wider flex-shrink-0" title={device.type}>{device.type}</span>
                 </div>
 
-                <div className="relative" style={{ height: device.height - 34 }}>
+                <div className="relative" style={{ height: visualHeight - 34 }}>
                   {positions.inputs.map((p) => {
                     const absY = p.y - device.y;
                     return (
-                      <div data-export-port key={p.port.id} className="absolute flex items-center" style={{ left: -PORT_RADIUS, top: absY - DEVICE_HEADER_HEIGHT - PORT_RADIUS }}>
+                      <div data-export-port key={p.port.id} className="absolute flex items-center" style={{ left: -PORT_RADIUS, top: absY - PORT_RADIUS }}>
                         <button
                           className={cn("rounded-full border-2 border-white/60 hover:border-white hover:scale-125 transition-transform", connectedPortKeys.has(`${device.id}:${p.port.id}`) && "ring-2 ring-white ring-offset-1 ring-offset-[#0a0a0a]")}
                           style={{
@@ -935,7 +754,7 @@ export function SignalFlowCanvas({ data, onChange, exportRef, projectPicker, loa
                   {positions.outputs.map((p) => {
                     const absY = p.y - device.y;
                     return (
-                      <div data-export-port key={p.port.id} className="absolute flex items-center justify-end" style={{ right: -PORT_RADIUS, top: absY - DEVICE_HEADER_HEIGHT - PORT_RADIUS }}>
+                      <div data-export-port key={p.port.id} className="absolute flex items-center justify-end" style={{ right: -PORT_RADIUS, top: absY - PORT_RADIUS }}>
                         <span
                           data-export-label="port"
                           className="mr-1.5 block w-[68px] truncate text-right text-[10px] leading-4 text-white/80"
@@ -966,38 +785,34 @@ export function SignalFlowCanvas({ data, onChange, exportRef, projectPicker, loa
             className="pointer-events-none absolute inset-0 z-20 h-full w-full"
             style={{ overflow: "visible" }}
           >
-            {data.connections.map((conn, index) => {
-              const endpoints = resolveConnectionEndpoints(conn, data.devices);
-              const label = conn.label || `${getCableName(conn.cableType)} ${index + 1}`;
-              const labelPosition = endpoints ? cableLabelPosition(endpoints, conn.bends) : null;
-              if (!labelPosition) return null;
-              const labelWidth = getCableLabelWidth(label);
-              const labelProps = {
-                fill: getCableColor(conn.cableType),
-                fontSize: "11",
-                fontWeight: "600",
-                textAnchor: "middle" as const,
-                dominantBaseline: "middle" as const,
-                className: "select-none",
-                stroke: "#0a0a0a",
-                strokeWidth: 2.5,
-                paintOrder: "stroke" as const,
-              };
+            {data.connections.map((conn) => {
+              const avRoute = avLayout.routes.get(conn.id);
+              if (!avRoute?.label) return null;
+              const color = getCableColor(conn.cableType);
               return (
                 <g key={`label-${conn.id}`} data-cable-label>
                   <rect
                     data-cable-label-bg
-                    x={labelPosition.x - labelWidth / 2}
-                    y={labelPosition.y - CABLE_LABEL_HEIGHT / 2}
-                    width={labelWidth}
-                    height={CABLE_LABEL_HEIGHT}
-                    rx={CABLE_LABEL_HEIGHT / 2}
+                    x={avRoute.label.x}
+                    y={avRoute.label.y}
+                    width={avRoute.label.w}
+                    height={avRoute.label.h}
+                    rx={4}
                     fill="#0a0a0a"
-                    stroke={getCableColor(conn.cableType)}
+                    stroke={color}
                     strokeWidth="1"
                   />
-                  <text data-cable-label x={labelPosition.x} y={labelPosition.y} {...labelProps}>
-                    {label}
+                  <text
+                    x={avRoute.label.x + avRoute.label.w / 2}
+                    y={avRoute.label.y + avRoute.label.h / 2}
+                    fill={color}
+                    fontSize="11"
+                    fontWeight="600"
+                    textAnchor="middle"
+                    dominantBaseline="middle"
+                    className="select-none"
+                  >
+                    {avRoute.labelText}
                   </text>
                 </g>
               );
@@ -1017,32 +832,12 @@ export function SignalFlowCanvas({ data, onChange, exportRef, projectPicker, loa
         </div>
       </div>
 
-      {/* Cable style */}
-      <div className="absolute bottom-4 right-16 z-30 flex items-center gap-1 bg-sidebar border rounded-lg shadow-lg p-1">
-        {CABLE_STYLE_OPTIONS.map((option) => (
-          <button
-            key={option.value}
-            onClick={() => setCableStyle(option.value)}
-            className={cn(
-              "h-8 px-3 rounded text-xs font-medium transition-colors",
-              cableStyle === option.value
-                ? "bg-primary text-primary-foreground"
-                : "text-foreground hover:bg-muted"
-            )}
-            title={option.description}
-          >
-            {option.label}
-          </button>
-        ))}
-      </div>
-
       {/* Overview map (ported from A/V Designer) */}
       <OverviewMap
         devices={data.devices}
         connections={data.connections}
-        cableRoutes={cableRoutes}
+        routes={avLayout.routes}
         getColor={getCableColor}
-        zoom={zoom}
         canvasRef={canvasRef}
       />
 
@@ -1204,7 +999,6 @@ export function SignalFlowCanvas({ data, onChange, exportRef, projectPicker, loa
                             d.id === device.id
                               ? {
                                   ...d,
-                                  height: d.height + PORT_SPACING_Y,
                                   ports: [
                                     ...d.ports,
                                     { id: uid(), label: "NEW PORT", direction: "output" as PortDirection, portType: "custom" },
@@ -1294,8 +1088,8 @@ export function SignalFlowCanvas({ data, onChange, exportRef, projectPicker, loa
                 <div className="space-y-2">
                   <label className="text-xs font-medium text-muted-foreground">Line Style</label>
                   <div className="flex gap-1">
-                    {CABLE_LINE_STYLE_OPTIONS.map((option) => {
-                      const active = (conn.lineStyle ?? DEFAULT_CABLE_LINE_STYLE) === option.value;
+                    {[{ value: "solid" as const, label: "Continuous" }, { value: "dashed" as const, label: "Dashed" }].map((option) => {
+                      const active = (conn.lineStyle ?? "solid") === option.value;
                       return (
                         <button
                           key={option.value}
@@ -1317,37 +1111,6 @@ export function SignalFlowCanvas({ data, onChange, exportRef, projectPicker, loa
                       );
                     })}
                   </div>
-                </div>
-                <div className="space-y-2">
-                  <p className="text-xs text-muted-foreground">
-                    Double-click a cable to add a bend point. Drag a point to move it. Click a point to select it, then delete it below or with the Delete key.
-                  </p>
-                  {conn.bends && selectedBendIndex !== null && selectedBendIndex < conn.bends.length && (
-                    <button
-                      className="w-full text-xs text-red-500 hover:underline"
-                      onClick={() => {
-                        removeBend(conn.id, selectedBendIndex);
-                        setSelectedBendIndex(null);
-                      }}
-                    >
-                      Delete selected bend point
-                    </button>
-                  )}
-                  {conn.bends && conn.bends.length > 0 && (
-                    <button
-                      className="w-full text-xs text-primary hover:underline"
-                      onClick={() =>
-                        update((prev) => ({
-                          ...prev,
-                          connections: prev.connections.map((c) =>
-                            c.id === conn.id ? { ...c, bends: undefined } : c
-                          ),
-                        }))
-                      }
-                    >
-                      Reset route to automatic
-                    </button>
-                  )}
                 </div>
                 <div className="text-xs text-muted-foreground space-y-1 border rounded-md p-2 bg-muted/30">
                   <p><span className="text-muted-foreground/60">Cable:</span> {getCableName(conn.cableType)}</p>
@@ -1398,16 +1161,14 @@ export function SignalFlowCanvas({ data, onChange, exportRef, projectPicker, loa
 function OverviewMap({
   devices,
   connections,
-  cableRoutes,
+  routes,
   getColor,
-  zoom,
   canvasRef,
 }: {
   devices: SignalFlowDevice[];
   connections: SignalFlowConnection[];
-  cableRoutes: Map<string, RoutedCable>;
+  routes: Map<string, SignalFlowAvRoute>;
   getColor: (id: string) => string;
-  zoom: number;
   canvasRef: React.RefObject<HTMLDivElement | null>;
 }) {
   const MAP_W = 132;
@@ -1424,8 +1185,8 @@ function OverviewMap({
 
   const x0 = Math.min(...devices.map((d) => d.x));
   const y0 = Math.min(...devices.map((d) => d.y));
-  const x1 = Math.max(...devices.map((d) => d.x + d.width));
-  const y1 = Math.max(...devices.map((d) => d.y + d.height));
+  const x1 = Math.max(...devices.map((d) => d.x + SIGNAL_FLOW_DEVICE_WIDTH));
+  const y1 = Math.max(...devices.map((d) => d.y + visualDeviceHeight(d)));
   const fullyVisible =
     view.x <= x0 && view.y <= y0 && view.x + view.w >= x1 && view.y + view.h >= y1;
   if (fullyVisible) return null;
@@ -1460,12 +1221,12 @@ function OverviewMap({
       onPointerDown={steer}
     >
       {connections.map((conn) => {
-        const route = cableRoutes.get(conn.id);
-        if (!route?.points) return null;
+        const route = routes.get(conn.id);
+        if (!route) return null;
         return (
           <polyline
             key={conn.id}
-            points={route.points.map((p) => `${p.x},${p.y}`).join(" ")}
+            points={route.path.map((p) => `${p.x},${p.y}`).join(" ")}
             fill="none"
             stroke={getColor(conn.cableType)}
             strokeWidth={1}
@@ -1474,7 +1235,7 @@ function OverviewMap({
         );
       })}
       {devices.map((d) => (
-        <rect key={d.id} x={d.x} y={d.y} width={d.width} height={d.height} fill="#777" />
+        <rect key={d.id} x={d.x} y={d.y} width={SIGNAL_FLOW_DEVICE_WIDTH} height={visualDeviceHeight(d)} fill="#777" />
       ))}
       <rect
         x={view.x}
