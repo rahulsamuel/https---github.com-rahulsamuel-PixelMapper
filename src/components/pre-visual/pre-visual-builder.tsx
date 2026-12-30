@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { usePersistentState } from "@/hooks/use-persistent-state";
 import { ScreenPreview } from "./screen-preview";
+import PreVisualTab from "@/components/PreVisualTab";
 import { PreVisualControls } from "./pre-visual-controls";
 import type { PreVisualScreenData, PreVisualSettings } from "./types";
 import { DEFAULT_SETTINGS } from "./types";
@@ -166,6 +167,18 @@ export function PreVisualBuilder() {
   }
 
   const selectedScreen = screens.find(s => s.id === settings.selectedScreenId) ?? screens[0] ?? null;
+  const [showWall3d, setShowWall3d] = useState(true);
+  const wallProps = (() => {
+    if (!selectedScreen) return {};
+    const { tileWidthMm, tileHeightMm, tileDepthMm, screenWidthTiles, screenHeightTiles } = selectedScreen;
+    const props: { w?: number; h?: number; d?: number; c?: number; r?: number } = {};
+    if (tileWidthMm > 0) props.w = tileWidthMm;
+    if (tileHeightMm > 0) props.h = tileHeightMm;
+    if (tileDepthMm > 0) props.d = tileDepthMm;
+    if (screenWidthTiles > 0) props.c = screenWidthTiles;
+    if (screenHeightTiles > 0) props.r = screenHeightTiles;
+    return props;
+  })();
 
   const handleExport = async () => {
     if (!exportRef.current) return;
@@ -309,7 +322,14 @@ export function PreVisualBuilder() {
             {selectedScreen && <span className="ml-2 text-foreground">{selectedScreen.name}</span>}
           </div>
           <div className="flex items-center gap-2 ml-auto">
-            <Button variant="outline" size="sm" onClick={handleExport}>
+            <Button
+              variant={showWall3d ? "default" : "outline"}
+              size="sm"
+              onClick={() => setShowWall3d(o => !o)}
+            >
+              3D Wall
+            </Button>
+            <Button variant="outline" size="sm" onClick={handleExport} disabled={showWall3d}>
               <Download className="mr-1.5 h-3.5 w-3.5" />
               Export PNG
             </Button>
@@ -323,6 +343,8 @@ export function PreVisualBuilder() {
         >
           {loading ? (
             <div className="text-muted-foreground text-sm">Loading project data...</div>
+          ) : selectedScreen && showWall3d ? (
+            <PreVisualTab {...wallProps} />
           ) : selectedScreen ? (
             <ScreenPreview screen={selectedScreen} settings={settings} />
           ) : (
