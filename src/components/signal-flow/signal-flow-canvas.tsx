@@ -73,7 +73,12 @@ const DEVICE_PLACEMENT_GAP = 24;
 function deviceBounds(devices: SignalFlowDevice[], excludeId?: string) {
   return devices
     .filter((d) => d.id !== excludeId)
-    .map((d) => ({ x: d.x, y: d.y, width: d.width, height: d.height }));
+    .map((d) => ({
+      x: d.x,
+      y: d.y,
+      width: SIGNAL_FLOW_DEVICE_WIDTH,
+      height: visualDeviceHeight(d),
+    }));
 }
 
 // Nudge a device to the nearest gap so equipment never sits on top of other equipment.
@@ -117,11 +122,16 @@ function freeSpotDevice(
 const SIGNAL_FLOW_DEVICE_WIDTH = 140;
 const PORT_RADIUS = 5;
 const PORT_SPACING_Y = 20;
+const DEVICE_HEADER_HEIGHT = 34;
 
-function visualDeviceHeight(device: { ports: SignalFlowPort[] }): number {
+function minimumDeviceHeight(device: { ports: { direction: PortDirection }[] }): number {
   const inputCount = device.ports.filter((port) => port.direction === "input").length;
   const outputCount = device.ports.filter((port) => port.direction === "output").length;
-  return 34 + Math.max(inputCount, outputCount) * PORT_SPACING_Y;
+  return DEVICE_HEADER_HEIGHT + Math.max(inputCount, outputCount) * PORT_SPACING_Y;
+}
+
+function visualDeviceHeight(device: { ports: SignalFlowPort[]; height: number }): number {
+  return Math.max(device.height, minimumDeviceHeight(device));
 }
 
 function getAllPortPositions(device: SignalFlowDevice) {
@@ -309,10 +319,7 @@ export function SignalFlowCanvas({ data, onChange, exportRef, projectPicker, loa
       const visibleCenterX = scrollLeft + rect.width / 2;
       const visibleCenterY = scrollTop + rect.height / 2;
       const visualWidth = SIGNAL_FLOW_DEVICE_WIDTH;
-      const visualHeight = 34 + Math.max(
-        preset.ports.filter((p) => p.direction === "input").length,
-        preset.ports.filter((p) => p.direction === "output").length
-      ) * PORT_SPACING_Y;
+      const visualHeight = Math.max(preset.height, minimumDeviceHeight(preset));
       const x = visibleCenterX - visualWidth / 2;
       const y = visibleCenterY - visualHeight / 2;
       const spot = freeSpotDevice("new", Math.max(0, x), Math.max(0, y), visualWidth, visualHeight, data.devices);
@@ -729,7 +736,7 @@ export function SignalFlowCanvas({ data, onChange, exportRef, projectPicker, loa
                   {positions.inputs.map((p) => {
                     const absY = p.y - device.y;
                     return (
-                      <div data-export-port key={p.port.id} className="absolute flex items-center" style={{ left: -PORT_RADIUS, top: absY - PORT_RADIUS }}>
+                      <div data-export-port key={p.port.id} className="absolute flex items-center" style={{ left: -PORT_RADIUS, top: absY - DEVICE_HEADER_HEIGHT - PORT_RADIUS }}>
                         <button
                           className={cn("rounded-full border-2 border-white/60 hover:border-white hover:scale-125 transition-transform", connectedPortKeys.has(`${device.id}:${p.port.id}`) && "ring-2 ring-white ring-offset-1 ring-offset-[#0a0a0a]")}
                           style={{
@@ -743,7 +750,7 @@ export function SignalFlowCanvas({ data, onChange, exportRef, projectPicker, loa
                         />
                         <span
                           data-export-label="port"
-                          className="ml-1.5 block w-[68px] truncate text-[10px] leading-4 text-white/80"
+                          className="absolute right-full mr-2 block w-[104px] truncate text-right text-[10px] leading-4 text-white/80"
                           title={p.port.label}
                         >
                           {p.port.label}
@@ -754,10 +761,10 @@ export function SignalFlowCanvas({ data, onChange, exportRef, projectPicker, loa
                   {positions.outputs.map((p) => {
                     const absY = p.y - device.y;
                     return (
-                      <div data-export-port key={p.port.id} className="absolute flex items-center justify-end" style={{ right: -PORT_RADIUS, top: absY - PORT_RADIUS }}>
+                      <div data-export-port key={p.port.id} className="absolute flex items-center justify-end" style={{ right: -PORT_RADIUS, top: absY - DEVICE_HEADER_HEIGHT - PORT_RADIUS }}>
                         <span
                           data-export-label="port"
-                          className="mr-1.5 block w-[68px] truncate text-right text-[10px] leading-4 text-white/80"
+                          className="absolute left-full ml-2 block w-[104px] truncate text-left text-[10px] leading-4 text-white/80"
                           title={p.port.label}
                         >
                           {p.port.label}
@@ -842,7 +849,7 @@ export function SignalFlowCanvas({ data, onChange, exportRef, projectPicker, loa
       />
 
       {/* Zoom controls */}
-      <div className="absolute bottom-4 right-4 z-30 flex flex-col gap-1 bg-sidebar border rounded-lg shadow-lg p-1">
+      <div className="absolute top-4 left-[15.5rem] z-30 flex flex-col gap-1 bg-sidebar border rounded-lg shadow-lg p-1">
         <button
           className="w-8 h-8 flex items-center justify-center rounded hover:bg-muted transition-colors"
           onClick={zoomIn}
@@ -1214,7 +1221,7 @@ function OverviewMap({
   return (
     <svg
       aria-label="Overview map"
-      className="absolute right-2 bottom-16 border rounded-md cursor-pointer bg-sidebar z-20"
+      className="absolute left-[15.5rem] bottom-16 border rounded-md cursor-pointer bg-sidebar z-20"
       style={{ width: MAP_W, height: MAP_H, touchAction: "none" }}
       viewBox={`${l} ${t} ${w} ${h}`}
       preserveAspectRatio="xMidYMid meet"

@@ -35,9 +35,16 @@ function numericId(value: string, fallback: number, used: Set<number>): number {
 }
 
 function registerDeviceType(device: SignalFlowDevice, type: string) {
+  const inputs = device.ports.filter((port) => port.direction === "input").map((port) => port.portType);
+  const outputs = device.ports.filter((port) => port.direction === "output").map((port) => port.portType);
+  const targetPortCount = Math.max(
+    inputs.length,
+    outputs.length,
+    Math.ceil(Math.max(device.height - 34, 0) / 20)
+  );
   LIB[type] = [
-    device.ports.filter((port) => port.direction === "input").map((port) => port.portType),
-    device.ports.filter((port) => port.direction === "output").map((port) => port.portType),
+    [...inputs, ...Array(Math.max(0, targetPortCount - inputs.length)).fill("__reserved__")],
+    [...outputs, ...Array(Math.max(0, targetPortCount - outputs.length)).fill("__reserved__")],
   ];
 }
 
@@ -72,18 +79,23 @@ export function buildSignalFlowAvLayout(
     const fromDevice = data.devices.find((device) => device.id === connection.fromDeviceId);
     const toDevice = data.devices.find((device) => device.id === connection.toDeviceId);
     if (!fromDevice || !toDevice) return;
-    const fromSide = fromDevice.ports.find((port) => port.id === connection.fromPortId)?.direction === "output" ? 1 : 0;
-    const toSide = toDevice.ports.find((port) => port.id === connection.toPortId)?.direction === "output" ? 1 : 0;
-    const fromIndex = portIndex(fromDevice, connection.fromPortId, fromSide as 0 | 1);
-    const toIndex = portIndex(toDevice, connection.toPortId, toSide as 0 | 1);
-    const fromDeviceId = deviceIds.get(fromDevice.id);
-    const toDeviceId = deviceIds.get(toDevice.id);
-    if (!fromDeviceId || !toDeviceId || fromIndex < 0 || toIndex < 0 || fromSide === toSide) return;
+    const fromPort = fromDevice.ports.find((port) => port.id === connection.fromPortId);
+    const toPort = toDevice.ports.find((port) => port.id === connection.toPortId);
+    if (!fromPort || !toPort || fromPort.direction === toPort.direction) return;
+    const outputDevice = fromPort.direction === "output" ? fromDevice : toDevice;
+    const outputPortId = fromPort.direction === "output" ? connection.fromPortId : connection.toPortId;
+    const inputDevice = fromPort.direction === "input" ? fromDevice : toDevice;
+    const inputPortId = fromPort.direction === "input" ? connection.fromPortId : connection.toPortId;
+    const outputIndex = portIndex(outputDevice, outputPortId, 1);
+    const inputIndex = portIndex(inputDevice, inputPortId, 0);
+    const outputDeviceId = deviceIds.get(outputDevice.id);
+    const inputDeviceId = deviceIds.get(inputDevice.id);
+    if (!outputDeviceId || !inputDeviceId || outputIndex < 0 || inputIndex < 0) return;
     const id = numericId(connection.id, index + 1, usedDeviceIds);
     const cable: Cable = {
       id,
-      from: { dev: fromDeviceId, side: fromSide as 0 | 1, i: fromIndex },
-      to: { dev: toDeviceId, side: toSide as 0 | 1, i: toIndex },
+      from: { dev: outputDeviceId, side: 1, i: outputIndex },
+      to: { dev: inputDeviceId, side: 0, i: inputIndex },
       label: cableLabel(data, connection, index),
     };
     cables.push(cable);
